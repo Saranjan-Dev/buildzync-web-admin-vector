@@ -1,0 +1,171 @@
+<div class="adm-auth-layout">
+  <section class="adm-auth-left">
+    <div class="adm-auth-brand">
+      <span class="adm-auth-mark" aria-hidden="true">BZ</span>
+      <span>BuildZync Platform Administration</span>
+    </div>
+
+    <div class="adm-auth-hero">
+      <span class="adm-auth-eyebrow">RESTRICTED GOVERNANCE CONSOLE</span>
+      <h1>Governance &amp; Compliance Control Plane</h1>
+      <p>
+        Privileged administrative workspace for contractor BRN/CIDA verification adjudication,
+        account sanctions, metadata-only project oversight, and immutable audit inspection.
+      </p>
+    </div>
+
+    <div class="adm-auth-trust">
+      <app-status-badge state="Active" customLabel="Mandatory TOTP MFA" />
+      <app-status-badge state="Verified" customLabel="Server-Authorized" />
+      <app-status-badge state="PlatformAdmin" customLabel="Isolated Tenant Scope" />
+    </div>
+  </section>
+
+  <section class="adm-auth-right">
+    <div class="ap-card adm-auth-card">
+      <div class="adm-auth-card__head">
+        <div>
+          <h2>{{ mfaChallenge() ? 'Two-Factor Verification' : 'Admin Console Sign-In' }}</h2>
+          <p class="adm-auth-card__subtitle">
+            @if (mfaChallenge()) {
+              Enter the 6-digit authenticator code for <strong>{{ stagedEmail() }}</strong>.
+            } @else {
+              Sign in with your provisioned Platform Admin credentials.
+            }
+          </p>
+        </div>
+        <app-status-badge state="Pending" customLabel="ADM-SCR-001" [showDot]="false" />
+      </div>
+
+      @if (noticeMessage(); as notice) {
+        <div class="adm-auth-notice" role="status">
+          <app-bz-icon name="lock" [size]="16" />
+          <span>{{ notice }}</span>
+        </div>
+      }
+
+      @if (authError(); as errorText) {
+        <div class="adm-auth-error" role="alert">
+          <app-bz-icon name="alert-triangle" [size]="16" />
+          <span>{{ errorText }}</span>
+        </div>
+      }
+
+      @if (!mfaChallenge()) {
+        <form
+          class="adm-auth-form"
+          [formGroup]="credentialsForm"
+          (ngSubmit)="submitCredentials()"
+          novalidate
+        >
+          <div class="adm-field">
+            <label class="bz-label" for="adm-email">Administrator Email</label>
+            <input
+              id="adm-email"
+              type="email"
+              class="bz-input"
+              formControlName="email"
+              autocomplete="username"
+              placeholder="admin@buildzync.lk"
+              [attr.aria-invalid]="hasFieldError('credentials', 'email')"
+            />
+            @if (hasFieldError('credentials', 'email')) {
+              <span class="adm-field-error">Enter a valid administrator email address.</span>
+            }
+          </div>
+
+          <div class="adm-field">
+            <label class="bz-label" for="adm-password">Password</label>
+            <div class="adm-password-wrap">
+              <input
+                id="adm-password"
+                [type]="showPassword() ? 'text' : 'password'"
+                class="bz-input adm-password-input"
+                formControlName="password"
+                autocomplete="current-password"
+                placeholder="Minimum 8 characters"
+                [attr.aria-invalid]="hasFieldError('credentials', 'password')"
+              />
+              <button
+                type="button"
+                class="adm-password-toggle"
+                (click)="togglePasswordVisibility()"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              >
+                {{ showPassword() ? 'Hide' : 'Show' }}
+              </button>
+            </div>
+            @if (hasFieldError('credentials', 'password')) {
+              <span class="adm-field-error">Password must be at least 8 characters.</span>
+            }
+          </div>
+
+          <button
+            type="submit"
+            class="bz-btn bz-btn-primary adm-submit-btn"
+            [disabled]="submittingCredentials()"
+          >
+            @if (submittingCredentials()) {
+              <span>Verifying Credentials...</span>
+            } @else {
+              <span>Continue to MFA Challenge</span>
+            }
+          </button>
+        </form>
+      } @else {
+        <form class="adm-auth-form" [formGroup]="mfaForm" (ngSubmit)="submitMfa()" novalidate>
+          <div class="adm-field">
+            <label class="bz-label" for="adm-mfa-code">6-Digit Authenticator Code (TOTP)</label>
+            <input
+              id="adm-mfa-code"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              class="bz-input bz-mono adm-mfa-input"
+              formControlName="code"
+              placeholder="000000"
+              [attr.aria-invalid]="hasFieldError('mfa', 'code')"
+            />
+            @if (hasFieldError('mfa', 'code')) {
+              <span class="adm-field-error">Enter a valid 6-digit numeric authenticator code.</span>
+            }
+          </div>
+
+          <div class="adm-mfa-actions">
+            <button
+              type="button"
+              class="bz-btn bz-btn-secondary"
+              [disabled]="verifyingMfa()"
+              (click)="backToCredentials()"
+            >
+              <app-bz-icon name="arrow-left" [size]="15" />
+              <span>Back</span>
+            </button>
+
+            <button
+              type="submit"
+              class="bz-btn bz-btn-primary adm-submit-btn"
+              [disabled]="verifyingMfa()"
+            >
+              @if (verifyingMfa()) {
+                <span>Verifying MFA...</span>
+              } @else {
+                <span>Verify &amp; Enter Console</span>
+              }
+            </button>
+          </div>
+        </form>
+      }
+
+      <div class="ap-privacy-banner">
+        <app-bz-icon name="shield" [size]="18" />
+        <div>
+          <strong>Privileged Access Policy:</strong>
+          Self-registration and social sign-in are disabled for Platform Admin. All sessions require
+          server-verified MFA and are logged to the immutable governance audit trail.
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

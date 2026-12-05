@@ -1,63 +1,38 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Signal } from '@angular/core';
+import { Observable } from 'rxjs';
 import {
   AdminAuthSessionResponse,
+  AdminMfaVerifyRequest,
   AdminPrincipal,
   AdminSessionState,
+  AdminSignInChallengeResponse,
+  AdminSignInRequest,
+  SystemRole,
 } from '../../data/models';
 
-const INITIAL_SESSION_STATE: AdminSessionState = {
-  isAuthenticated: false,
-  mfaVerified: false,
-  accessToken: null,
-  expiresAt: null,
-  principal: null,
-};
-
 /**
- * Signal-based Platform Admin authentication & MFA session store skeleton.
- * Ready to bind to Dev1's ASP.NET Core credential + TOTP MFA endpoints.
- * Never holds hardcoded demo credentials or local-only MFA bypasses.
+ * Abstract Platform Admin authentication & MFA session contract.
+ * Implemented by StubAdminAuthService (development) or HttpAdminAuthService (.NET JWT API).
+ * Strictly enforces credential + server-verified MFA (no Google OIDC, no self-registration).
  */
-@Injectable({ providedIn: 'root' })
-export class AdminAuthService {
-  private readonly _session = signal<AdminSessionState>(INITIAL_SESSION_STATE);
-  private readonly _pendingVerificationsCount = signal<number>(0);
-  private readonly _hasUnreadNotifications = signal<boolean>(false);
+export abstract class AdminAuthService {
+  abstract readonly session: Signal<AdminSessionState>;
+  abstract readonly currentAdmin: Signal<AdminPrincipal | null>;
+  abstract readonly isAuthenticated: Signal<boolean>;
+  abstract readonly isMfaVerified: Signal<boolean>;
+  abstract readonly accessToken: Signal<string | null>;
+  abstract readonly pendingVerificationsCount: Signal<number>;
+  abstract readonly hasUnreadNotifications: Signal<boolean>;
 
-  readonly session = this._session.asReadonly();
-  readonly currentAdmin = computed<AdminPrincipal | null>(() => this._session().principal);
-  readonly isAuthenticated = computed<boolean>(() => this._session().isAuthenticated);
-  readonly isMfaVerified = computed<boolean>(() => this._session().mfaVerified);
-  readonly accessToken = computed<string | null>(() => this._session().accessToken);
+  abstract signIn(request: AdminSignInRequest): Observable<AdminSignInChallengeResponse>;
+  abstract verifyMfa(request: AdminMfaVerifyRequest): Observable<AdminAuthSessionResponse>;
+  abstract signOut(): Observable<void>;
 
-  readonly pendingVerificationsCount = this._pendingVerificationsCount.asReadonly();
-  readonly hasUnreadNotifications = this._hasUnreadNotifications.asReadonly();
-
-  setSession(response: AdminAuthSessionResponse): void {
-    this._session.set({
-      isAuthenticated: true,
-      mfaVerified: response.mfaVerified,
-      accessToken: response.accessToken,
-      expiresAt: response.expiresAt,
-      principal: response.principal,
-    });
-  }
-
-  clearSession(): void {
-    this._session.set(INITIAL_SESSION_STATE);
-    this._pendingVerificationsCount.set(0);
-    this._hasUnreadNotifications.set(false);
-  }
-
-  getAccessToken(): string | null {
-    return this._session().accessToken;
-  }
-
-  setPendingVerificationsCount(count: number): void {
-    this._pendingVerificationsCount.set(Math.max(0, count));
-  }
-
-  setHasUnreadNotifications(hasUnread: boolean): void {
-    this._hasUnreadNotifications.set(hasUnread);
-  }
+  abstract setSession(response: AdminAuthSessionResponse): void;
+  abstract clearSession(): void;
+  abstract getAccessToken(): string | null;
+  abstract hasRole(role: SystemRole): boolean;
+  abstract isSessionExpired(): boolean;
+  abstract setPendingVerificationsCount(count: number): void;
+  abstract setHasUnreadNotifications(hasUnread: boolean): void;
 }

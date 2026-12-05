@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import {
   ActivatedRoute,
   NavigationEnd,
@@ -8,8 +8,9 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter } from 'rxjs';
+import { filter, finalize } from 'rxjs';
 import { AdminAuthService } from '../../core/auth/admin-auth.service';
+import { ContractorVerificationService } from '../../core/services/contractor-verification.service';
 import {
   BzIconComponent,
   BzIconName,
@@ -29,7 +30,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { label: 'Projects', route: '/admin/projects', icon: 'briefcase' },
   {
     label: 'Verification',
-    route: '/admin/verification',
+    route: '/admin/verifications',
     icon: 'shield',
     badgeType: 'verificationCount',
   },
@@ -60,6 +61,8 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
 export class AdminShellComponent {
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly verificationService = inject(ContractorVerificationService);
   protected readonly authService = inject(AdminAuthService);
 
   protected readonly navItems = ADMIN_NAV_ITEMS;
@@ -93,6 +96,17 @@ export class AdminShellComponent {
 
   constructor() {
     this.syncBreadcrumbFromRoute();
+
+    this.verificationService
+      .getStatusCounts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (counts) => {
+          this.authService.setPendingVerificationsCount(
+            counts['Pending Review'] + counts['Appealed'],
+          );
+        },
+      });
 
     this.router.events
       .pipe(
@@ -129,8 +143,13 @@ export class AdminShellComponent {
 
   protected confirmSignOut(): void {
     this.signOutModalOpen.set(false);
-    this.authService.clearSession();
-    void this.router.navigate(['/admin/auth']);
+    this.authService
+      .signOut()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => void this.router.navigate(['/admin/auth'])),
+      )
+      .subscribe();
   }
 
   private syncBreadcrumbFromRoute(): void {

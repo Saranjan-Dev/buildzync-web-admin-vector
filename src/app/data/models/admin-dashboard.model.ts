@@ -2,11 +2,25 @@ import { DashboardTimeframe, SystemRole } from './admin-enums.model';
 
 export interface AdminDashboardKpis {
   totalRegisteredUsers: number;
+  totalOwnersCount: number;
+  verifiedContractorsCount: number;
   userGrowthPercent: number | null;
   activeProjectsCount: number;
   projectGrowthPercent: number | null;
   pendingVerificationsCount: number;
   appealedVerificationsCount: number;
+  openDisputesCount: number;
+}
+
+export interface AdminQuickActionItem {
+  id: string;
+  title: string;
+  description: string;
+  count: number;
+  priority: 'high' | 'medium' | 'normal';
+  route: string;
+  queryParams?: Record<string, string>;
+  ctaLabel: string;
 }
 
 export interface AdminTrendPoint {
@@ -32,4 +46,5 @@ export interface AdminDashboardStats {
   kpis: AdminDashboardKpis;
   registrationTrends: AdminTrendPoint[];
   userDistribution: AdminDistributionSlice[];
+  quickActionQueues: AdminQuickActionItem[];
 }

@@ -22,7 +22,15 @@ export type BzIconName =
   | 'download'
   | 'eye'
   | 'filter'
-  | 'refresh';
+  | 'refresh'
+  | 'arrow-left'
+  | 'clock'
+  | 'x-circle'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'building'
+  | 'check'
+  | 'ban';
 
 @Component({
   selector: 'app-bz-icon',
@@ -149,6 +157,47 @@ export type BzIconName =
           <polyline points="23 4 23 10 17 10" />
           <polyline points="1 20 1 14 7 14" />
           <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+        }
+        @case ('arrow-left') {
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        }
+        @case ('clock') {
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        }
+        @case ('x-circle') {
+          <circle cx="12" cy="12" r="10" />
+          <line x1="15" y1="9" x2="9" y2="15" />
+          <line x1="9" y1="9" x2="15" y2="15" />
+        }
+        @case ('zoom-in') {
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <line x1="11" y1="8" x2="11" y2="14" />
+          <line x1="8" y1="11" x2="14" y2="11" />
+        }
+        @case ('zoom-out') {
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <line x1="8" y1="11" x2="14" y2="11" />
+        }
+        @case ('building') {
+          <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+          <line x1="9" y1="6" x2="9" y2="6.01" />
+          <line x1="15" y1="6" x2="15" y2="6.01" />
+          <line x1="9" y1="10" x2="9" y2="10.01" />
+          <line x1="15" y1="10" x2="15" y2="10.01" />
+          <line x1="9" y1="14" x2="9" y2="14.01" />
+          <line x1="15" y1="14" x2="15" y2="14.01" />
+          <path d="M9 22v-4h6v4" />
+        }
+        @case ('check') {
+          <polyline points="20 6 9 17 4 12" />
+        }
+        @case ('ban') {
+          <circle cx="12" cy="12" r="10" />
+          <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
         }
       }
     </svg>

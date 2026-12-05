@@ -1,0 +1,163 @@
+.adm-vq-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.adm-status-strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.adm-status-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms var(--bz-ease), border-color 140ms var(--bz-ease),
+    box-shadow 140ms var(--bz-ease);
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: var(--bz-border-strong);
+  }
+
+  &.is-active {
+    border-color: var(--bz-orange);
+    box-shadow: 0 0 0 2px var(--bz-orange-soft);
+  }
+}
+
+.adm-status-tile__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--bz-text-secondary);
+}
+
+.adm-status-tile__label {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.adm-status-tile__count {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--bz-navy);
+}
+
+.adm-status-tile--amber .adm-status-tile__top {
+  color: var(--bz-warning);
+}
+.adm-status-tile--blue .adm-status-tile__top {
+  color: var(--bz-blue-dark);
+}
+.adm-status-tile--green .adm-status-tile__top {
+  color: var(--bz-success);
+}
+.adm-status-tile--red .adm-status-tile__top {
+  color: var(--bz-danger);
+}
+.adm-status-tile--purple .adm-status-tile__top {
+  color: var(--bz-purple-dark);
+}
+
+.adm-vq-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-radius: var(--bz-radius-md);
+  background-color: var(--bz-danger-soft);
+  border: 1px solid var(--bz-danger-border);
+  color: var(--bz-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  app-bz-icon {
+    position: absolute;
+    left: 10px;
+    color: var(--bz-text-muted);
+    pointer-events: none;
+  }
+}
+
+.adm-search-input {
+  width: 240px;
+  padding-left: 30px;
+}
+
+.adm-filter-select {
+  width: 170px;
+}
+
+.adm-case-id {
+  font-weight: 700;
+  color: var(--bz-navy);
+}
+
+.adm-firm-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.adm-firm-name {
+  font-weight: 700;
+  color: var(--bz-navy);
+}
+
+.adm-firm-meta {
+  font-size: 11.5px;
+  color: var(--bz-text-muted);
+}
+
+.adm-cida-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: var(--bz-radius-sm);
+  background-color: var(--bz-navy-soft);
+  color: var(--bz-navy);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.adm-version-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--bz-radius-pill);
+  background-color: var(--bz-surface-2);
+  color: var(--bz-text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 1280px) {
+  .adm-status-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .adm-status-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adm-search-input,
+  .adm-filter-select {
+    width: 100%;
+  }
+}

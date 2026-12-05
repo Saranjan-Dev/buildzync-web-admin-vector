@@ -1,0 +1,197 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>Verification Queue</span>
+    </div>
+    <h1 class="ap-page-title">Contractor Verification &amp; Compliance Queue</h1>
+    <p class="ap-page-subtitle">
+      Inspect BRN certificates, CIDA grades, resubmissions, and formal appeals across contracting
+      firms.
+    </p>
+  </div>
+
+  <div class="adm-vq-header-actions">
+    <button
+      type="button"
+      class="bz-btn bz-btn-secondary"
+      [disabled]="loading()"
+      (click)="refresh()"
+    >
+      <app-bz-icon name="refresh" [size]="15" />
+      <span>Refresh</span>
+    </button>
+
+    <button
+      type="button"
+      class="bz-btn bz-btn-secondary"
+      [disabled]="loading() || submissions().length === 0"
+      (click)="exportQueueCsv()"
+    >
+      <app-bz-icon name="download" [size]="15" />
+      <span>Export Queue</span>
+    </button>
+
+    <app-status-badge state="Pending" customLabel="ADM-SCR-006" [showDot]="false" />
+  </div>
+</header>
+
+<section class="adm-status-strip" aria-label="Verification status filters">
+  <button
+    type="button"
+    class="ap-card adm-status-tile adm-status-tile--slate"
+    [class.is-active]="stateFilter() === 'ALL'"
+    (click)="toggleStateFilter('ALL')"
+  >
+    <div class="adm-status-tile__top">
+      <span class="adm-status-tile__label">All Cases</span>
+      <app-bz-icon name="inbox" [size]="15" />
+    </div>
+    <span class="adm-status-tile__count">{{ allSubmissionsCount() }}</span>
+  </button>
+
+  @for (tile of statusTiles; track tile.state) {
+    <button
+      type="button"
+      class="ap-card adm-status-tile"
+      [class]="'ap-card adm-status-tile adm-status-tile--' + tile.tone"
+      [class.is-active]="stateFilter() === tile.state"
+      (click)="toggleStateFilter(tile.state)"
+    >
+      <div class="adm-status-tile__top">
+        <span class="adm-status-tile__label">{{ tile.label }}</span>
+        <app-bz-icon [name]="tile.icon" [size]="15" />
+      </div>
+      <span class="adm-status-tile__count">{{ statusCounts()[tile.state] }}</span>
+    </button>
+  }
+</section>
+
+@if (errorMessage(); as errText) {
+  <div class="adm-vq-error" role="alert">
+    <app-bz-icon name="alert-triangle" [size]="16" />
+    <span>{{ errText }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="refresh()">
+      Retry
+    </button>
+  </div>
+}
+
+<app-data-table
+  title="Verification Submissions"
+  subtitle="Account restriction status is tracked independently from firm BRN/CIDA accreditation."
+  [loading]="loading()"
+  [isEmpty]="submissions().length === 0"
+  emptyIcon="shield"
+  emptyTitle="No Matching Verification Cases"
+  emptyDescription="No contractor verification submissions match your active search or status filters."
+  [page]="page()"
+  [pageSize]="pageSize"
+  [totalCount]="totalCount()"
+  (pageChange)="onPageChange($event)"
+>
+  <ng-container table-toolbar>
+    <div class="adm-search-box">
+      <app-bz-icon name="search" [size]="14" />
+      <input
+        type="search"
+        class="bz-input adm-search-input"
+        placeholder="Search company, BRN, applicant, or ID..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearchChange($event)"
+        aria-label="Search verification submissions"
+      />
+    </div>
+
+    <select
+      class="bz-select adm-filter-select"
+      [ngModel]="accountStateFilter()"
+      (ngModelChange)="onAccountFilterChange($event)"
+      aria-label="Filter by account state"
+    >
+      <option value="ALL">All Account States</option>
+      <option value="Active">Account: Active</option>
+      <option value="Pending">Account: Pending</option>
+      <option value="Suspended">Account: Suspended</option>
+    </select>
+
+    <select
+      class="bz-select adm-filter-select"
+      [ngModel]="cidaGradeFilter()"
+      (ngModelChange)="onCidaFilterChange($event)"
+      aria-label="Filter by CIDA grade"
+    >
+      <option value="ALL">All CIDA Grades</option>
+      <option value="C1">Grade C1</option>
+      <option value="C2">Grade C2</option>
+      <option value="C3">Grade C3</option>
+      <option value="SP">Specialist (SP)</option>
+    </select>
+
+    @if (
+      searchQuery() ||
+      stateFilter() !== 'ALL' ||
+      accountStateFilter() !== 'ALL' ||
+      cidaGradeFilter() !== 'ALL'
+    ) {
+      <button type="button" class="bz-btn bz-btn-ghost bz-btn-sm" (click)="clearFilters()">
+        Reset
+      </button>
+    }
+  </ng-container>
+
+  <ng-container table-head>
+    <tr>
+      <th>Case ID</th>
+      <th>Contracting Firm</th>
+      <th>BRN</th>
+      <th>CIDA Grade</th>
+      <th>Verification State</th>
+      <th>Account Standing</th>
+      <th>Evidence</th>
+      <th>Submitted</th>
+      <th>Action</th>
+    </tr>
+  </ng-container>
+
+  <ng-container table-body>
+    @for (item of submissions(); track item.id) {
+      <tr>
+        <td class="bz-mono adm-case-id">{{ item.id }}</td>
+        <td>
+          <div class="adm-firm-cell">
+            <span class="ap-avatar ap-avatar--blue">{{ companyInitials(item.companyName) }}</span>
+            <div>
+              <div class="adm-firm-name">{{ item.companyName }}</div>
+              <div class="adm-firm-meta">{{ item.applicantName }} · {{ item.district }}</div>
+            </div>
+          </div>
+        </td>
+        <td class="bz-mono">{{ item.businessRegNo }}</td>
+        <td>
+          <span class="adm-cida-pill">{{ item.cidaGrade }}</span>
+        </td>
+        <td>
+          <app-status-badge [state]="item.verificationState" />
+        </td>
+        <td>
+          <app-status-badge [state]="item.accountStateSnapshot" />
+        </td>
+        <td>
+          <span class="adm-version-pill">v{{ item.currentEvidenceVersion }}</span>
+        </td>
+        <td>{{ item.submittedAt | date: 'dd MMM yyyy' }}</td>
+        <td>
+          <a
+            class="bz-btn bz-btn-secondary bz-btn-sm"
+            [routerLink]="['/admin/verifications', item.id]"
+          >
+            <span>Review Case</span>
+            <app-bz-icon name="chevron-right" [size]="14" />
+          </a>
+        </td>
+      </tr>
+    }
+  </ng-container>
+</app-data-table>

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminMfaGuard } from './core/guards/admin-mfa.guard';
+import { adminAuthGuard, adminRoleGuard } from './core/guards';
 import { AdminShellComponent } from './layouts/admin-shell/admin-shell.component';
 
 export const routes: Routes = [
@@ -10,13 +10,14 @@ export const routes: Routes = [
     title: 'Sign In | BuildZync Platform Admin',
     data: { screenId: 'ADM-SCR-001', breadcrumb: 'Sign In' },
     loadComponent: () =>
-      import('./features/auth/admin-auth.component').then((m) => m.AdminAuthComponent),
+      import('./features/auth/admin-login.component').then((m) => m.AdminLoginComponent),
   },
 
   {
     path: 'admin',
     component: AdminShellComponent,
-    canActivate: [adminMfaGuard],
+    canActivate: [adminAuthGuard, adminRoleGuard],
+    data: { roles: ['PlatformAdmin'] },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
@@ -24,8 +25,8 @@ export const routes: Routes = [
         title: 'Dashboard | BuildZync Platform Admin',
         data: { screenId: 'ADM-SCR-003', breadcrumb: 'Dashboard' },
         loadComponent: () =>
-          import('./features/dashboard/admin-dashboard.component').then(
-            (m) => m.AdminDashboardComponent,
+          import('./features/dashboard/executive-dashboard.component').then(
+            (m) => m.ExecutiveDashboardComponent,
           ),
       },
       {
@@ -45,14 +46,24 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'verification',
-        title: 'Verification | BuildZync Platform Admin',
+        path: 'verifications',
+        title: 'Verification Queue | BuildZync Platform Admin',
         data: { screenId: 'ADM-SCR-006', breadcrumb: 'Verification' },
         loadComponent: () =>
-          import('./features/verification/admin-verification.component').then(
-            (m) => m.AdminVerificationComponent,
+          import('./features/verifications/verification-queue/verification-queue.component').then(
+            (m) => m.VerificationQueueComponent,
           ),
       },
+      {
+        path: 'verifications/:submissionId',
+        title: 'Case Review | BuildZync Platform Admin',
+        data: { screenId: 'ADM-SCR-006', breadcrumb: 'Verification Case Review' },
+        loadComponent: () =>
+          import('./features/verifications/verification-detail/verification-detail.component').then(
+            (m) => m.VerificationDetailComponent,
+          ),
+      },
+      { path: 'verification', pathMatch: 'full', redirectTo: 'verifications' },
       {
         path: 'notifications',
         title: 'Notifications | BuildZync Platform Admin',

@@ -1,0 +1,475 @@
+<div class="adm-vd-top-nav">
+  <a class="bz-btn bz-btn-secondary bz-btn-sm" routerLink="/admin/verifications">
+    <app-bz-icon name="arrow-left" [size]="15" />
+    <span>Back to Verification Queue</span>
+  </a>
+  <app-status-badge state="Pending" customLabel="ADM-SCR-006" [showDot]="false" />
+</div>
+
+@if (loading()) {
+  <section class="ap-card adm-vd-skeleton" aria-busy="true" aria-label="Loading case"></section>
+} @else if (errorMessage(); as errText) {
+  <section class="ap-card adm-vd-error-card">
+    <app-empty-state
+      icon="alert-triangle"
+      title="Verification Case Unavailable"
+      [description]="errText"
+    />
+    <div class="adm-vd-error-actions">
+      <button type="button" class="bz-btn bz-btn-primary" (click)="reload()">Retry</button>
+    </div>
+  </section>
+} @else if (submission(); as item) {
+  <section class="ap-card adm-vd-header-card">
+    <div class="adm-vd-header-main">
+      <div>
+        <div class="adm-vd-meta-row">
+          <span class="bz-mono adm-vd-case-id">{{ item.id }}</span>
+          <span class="adm-vd-pill">BRN: {{ item.businessRegNo }}</span>
+          <span class="adm-vd-pill">CIDA {{ item.cidaGrade }}</span>
+          <span class="adm-vd-pill">v{{ item.currentEvidenceVersion }} Evidence</span>
+        </div>
+        <h1 class="ap-page-title">{{ item.companyName }}</h1>
+        <p class="ap-page-subtitle">
+          Submitted by {{ item.applicantName }} ({{ item.applicantEmail }}) on
+          {{ item.submittedAt | date: 'dd MMM yyyy, HH:mm' }}
+        </p>
+      </div>
+
+      <div class="adm-vd-badges">
+        <div class="adm-vd-badge-pair">
+          <span class="adm-vd-badge-label">Verification State</span>
+          <app-status-badge [state]="item.verificationState" />
+        </div>
+        <div class="adm-vd-badge-pair">
+          <span class="adm-vd-badge-label">Account Standing</span>
+          <app-status-badge [state]="item.accountStateSnapshot" />
+        </div>
+      </div>
+    </div>
+
+    @if (item.appealStatement) {
+      <div class="adm-appeal-banner" role="region" aria-label="Contractor Appeal Statement">
+        <app-bz-icon name="shield" [size]="18" />
+        <div>
+          <strong>Formal Contractor Appeal Statement:</strong>
+          <p>{{ item.appealStatement }}</p>
+        </div>
+      </div>
+    }
+
+    <div class="adm-vd-actions-bar">
+      <div class="adm-vd-actions-left">
+        <button
+          type="button"
+          class="bz-btn bz-btn-success"
+          (click)="openActionModal('approve')"
+        >
+          <app-bz-icon name="check" [size]="15" />
+          <span>Approve Verification</span>
+        </button>
+
+        <button
+          type="button"
+          class="bz-btn bz-btn-secondary"
+          (click)="openActionModal('needs_info')"
+        >
+          <app-bz-icon name="file" [size]="15" />
+          <span>Request Resubmission</span>
+        </button>
+
+        <button
+          type="button"
+          class="bz-btn bz-btn-danger"
+          (click)="openActionModal('reject')"
+        >
+          <app-bz-icon name="x-circle" [size]="15" />
+          <span>Reject</span>
+        </button>
+
+        @if (item.verificationState === 'Verified') {
+          <button
+            type="button"
+            class="bz-btn bz-btn-danger"
+            (click)="openActionModal('revoke')"
+          >
+            <app-bz-icon name="alert-triangle" [size]="15" />
+            <span>Revoke Verification</span>
+          </button>
+        }
+      </div>
+
+      <div class="adm-vd-actions-right">
+        @if (!allChecklistVerified()) {
+          <span class="adm-checklist-hint">
+            Checklist {{ checkedCount() }}/{{ totalChecklistCount() }} verified
+          </span>
+        }
+        @if (item.accountStateSnapshot !== 'Suspended') {
+          <button
+            type="button"
+            class="bz-btn bz-btn-danger"
+            (click)="openActionModal('suspend')"
+          >
+            <app-bz-icon name="ban" [size]="15" />
+            <span>Suspend Contractor</span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <nav class="adm-vd-tabs" aria-label="Verification review sections">
+    <button
+      type="button"
+      class="adm-vd-tab"
+      [class.is-active]="activeTab() === 'overview'"
+      (click)="selectTab('overview')"
+    >
+      Overview &amp; Company Profile
+    </button>
+    <button
+      type="button"
+      class="adm-vd-tab"
+      [class.is-active]="activeTab() === 'documents'"
+      (click)="selectTab('documents')"
+    >
+      License &amp; BRN Documents ({{ item.evidenceHistory.length }} versions)
+    </button>
+    <button
+      type="button"
+      class="adm-vd-tab"
+      [class.is-active]="activeTab() === 'checklist'"
+      (click)="selectTab('checklist')"
+    >
+      Compliance Checklist ({{ checkedCount() }}/{{ totalChecklistCount() }})
+    </button>
+    <button
+      type="button"
+      class="adm-vd-tab"
+      [class.is-active]="activeTab() === 'history'"
+      (click)="selectTab('history')"
+    >
+      Decision History ({{ item.decisionHistory.length }})
+    </button>
+  </nav>
+
+  @switch (activeTab()) {
+    @case ('overview') {
+      <section class="adm-vd-grid">
+        <article class="ap-card adm-vd-panel">
+          <h2 class="ap-section-title">Registered Company Profile</h2>
+          <dl class="adm-dl">
+            <div class="adm-dl__row">
+              <dt>Legal Entity Name</dt>
+              <dd>{{ item.companyName }}</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Trading Name</dt>
+              <dd>{{ item.tradingName }}</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Business Registration No (BRN)</dt>
+              <dd class="bz-mono">{{ item.businessRegNo }}</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>CIDA Classification</dt>
+              <dd>{{ item.cidaGrade }}</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>District &amp; Head Office</dt>
+              <dd>{{ item.headOfficeAddress }} ({{ item.district }})</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Operating Tenure</dt>
+              <dd>{{ item.yearsInBusiness }} years</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="ap-card adm-vd-panel">
+          <h2 class="ap-section-title">Applicant &amp; Governance Standing</h2>
+          <dl class="adm-dl">
+            <div class="adm-dl__row">
+              <dt>Primary Contractor PM</dt>
+              <dd>{{ item.applicantName }}</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Contact Email &amp; Phone</dt>
+              <dd>{{ item.applicantEmail }} · {{ item.applicantPhone }}</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Account Standing</dt>
+              <dd><app-status-badge [state]="item.accountStateSnapshot" /></dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Business Verification</dt>
+              <dd><app-status-badge [state]="item.verificationState" /></dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Verified Scope</dt>
+              <dd>{{ item.verifiedScope || 'Pending Approval' }}</dd>
+            </div>
+            <div class="adm-dl__row">
+              <dt>Certificate Expiry</dt>
+              <dd>{{ item.expiresAt ? (item.expiresAt | date: 'dd MMM yyyy') : 'Not Assigned' }}</dd>
+            </div>
+          </dl>
+        </article>
+      </section>
+    }
+
+    @case ('documents') {
+      <section class="adm-docs-layout">
+        <article class="ap-card adm-vd-panel">
+          <header class="adm-docs-header">
+            <div>
+              <h2 class="ap-section-title">Submitted Evidence Versions</h2>
+              <p class="adm-docs-sub">
+                Previous submission versions remain immutable for audit traceability.
+              </p>
+            </div>
+          </header>
+
+          @for (ver of item.evidenceHistory; track ver.version) {
+            <div class="adm-ev-group">
+              <div class="adm-ev-group__head">
+                <strong>Version v{{ ver.version }}</strong>
+                <span>Uploaded {{ ver.uploadedAt | date: 'dd MMM yyyy, HH:mm' }}</span>
+              </div>
+
+              <div class="adm-ev-list">
+                @for (file of ver.files; track file.assetId) {
+                  <div
+                    class="adm-ev-file"
+                    [class.is-selected]="inspectedFile()?.file?.assetId === file.assetId"
+                  >
+                    <div class="adm-ev-file__info">
+                      <app-bz-icon name="file" [size]="16" />
+                      <div>
+                        <div class="adm-ev-file__type">{{ file.docType }}</div>
+                        <div class="adm-ev-file__meta">
+                          <span class="bz-mono">{{ file.fileName }}</span> · {{ file.sizeLabel }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="bz-btn bz-btn-secondary bz-btn-sm"
+                      (click)="openDocumentViewer(ver.version, file)"
+                    >
+                      <app-bz-icon name="eye" [size]="14" />
+                      <span>Inspect</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </article>
+
+        <article class="ap-card adm-vd-panel adm-doc-viewer">
+          @if (inspectedFile(); as viewed) {
+            <header class="adm-viewer-bar">
+              <div>
+                <h2 class="ap-section-title">{{ viewed.file.docType }}</h2>
+                <span class="adm-viewer-sub">
+                  v{{ viewed.version }} · <span class="bz-mono">{{ viewed.file.fileName }}</span>
+                </span>
+              </div>
+
+              <div class="adm-viewer-controls">
+                <button
+                  type="button"
+                  class="bz-btn bz-btn-secondary bz-btn-sm"
+                  aria-label="Zoom out document"
+                  (click)="adjustZoom(-15)"
+                >
+                  <app-bz-icon name="zoom-out" [size]="14" />
+                </button>
+                <span class="adm-zoom-label">{{ viewerZoom() }}%</span>
+                <button
+                  type="button"
+                  class="bz-btn bz-btn-secondary bz-btn-sm"
+                  aria-label="Zoom in document"
+                  (click)="adjustZoom(15)"
+                >
+                  <app-bz-icon name="zoom-in" [size]="14" />
+                </button>
+                <button
+                  type="button"
+                  class="bz-btn bz-btn-secondary bz-btn-sm"
+                  (click)="downloadEvidenceSummary(viewed.file)"
+                >
+                  <app-bz-icon name="download" [size]="14" />
+                  <span>Extract</span>
+                </button>
+              </div>
+            </header>
+
+            <div class="adm-viewer-canvas">
+              <div class="adm-doc-sheet" [style.transform]="'scale(' + viewerZoom() / 100 + ')'">
+                <div class="adm-doc-sheet__stamp">VERIFIED EVIDENCE ARCHIVE · v{{ viewed.version }}</div>
+                <h3>{{ viewed.file.docType }}</h3>
+                <div class="adm-doc-sheet__meta">
+                  <div><strong>Document Ref:</strong> {{ viewed.file.documentNumber || 'N/A' }}</div>
+                  <div><strong>Issued:</strong> {{ viewed.file.issuedDate || 'N/A' }}</div>
+                  <div><strong>Expiry:</strong> {{ viewed.file.expiryDate || 'No Expiry' }}</div>
+                  <div><strong>Uploaded By:</strong> {{ viewed.file.uploadedBy || item.applicantName }}</div>
+                </div>
+                <hr />
+                <div class="adm-doc-sheet__lines">
+                  @for (line of viewed.file.summaryLines ?? []; track line) {
+                    <p>{{ line }}</p>
+                  }
+                </div>
+              </div>
+            </div>
+          } @else {
+            <app-empty-state
+              icon="eye"
+              title="Select a Document to Inspect"
+              description="Choose any BRN certificate, CIDA registration book, or tax clearance record on the left."
+            />
+          }
+        </article>
+      </section>
+    }
+
+    @case ('checklist') {
+      <section class="ap-card adm-vd-panel">
+        <header class="adm-checklist-head">
+          <div>
+            <h2 class="ap-section-title">Mandatory 4-Point Accreditation Checklist</h2>
+            <p class="adm-docs-sub">
+              All 4 compliance checks must pass before approving contractor verification.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="bz-btn bz-btn-primary"
+            [disabled]="savingChecklist()"
+            (click)="saveChecklist()"
+          >
+            {{ savingChecklist() ? 'Saving...' : 'Save Checklist Progress' }}
+          </button>
+        </header>
+
+        <div class="adm-checklist-list">
+          @for (chk of checklistDraft(); track chk.code) {
+            <div class="adm-chk-item" [class.is-checked]="chk.checked">
+              <label class="adm-chk-toggle">
+                <input
+                  type="checkbox"
+                  [ngModel]="chk.checked"
+                  (ngModelChange)="toggleChecklistItem(chk.code, $event)"
+                />
+                <span class="bz-mono adm-chk-code">{{ chk.code }}</span>
+                <span class="adm-chk-label">{{ chk.label }}</span>
+              </label>
+              <input
+                type="text"
+                class="bz-input adm-chk-notes"
+                placeholder="Inspector notes (optional)..."
+                [ngModel]="chk.notes"
+                (ngModelChange)="updateChecklistNotes(chk.code, $event)"
+                [attr.aria-label]="'Notes for ' + chk.code"
+              />
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    @case ('history') {
+      <section class="ap-card adm-vd-panel">
+        <h2 class="ap-section-title">Chronological Decision &amp; Governance Audit</h2>
+
+        @if (item.decisionHistory.length === 0) {
+          <app-empty-state
+            icon="clock"
+            title="No Decisions Recorded Yet"
+            description="This submission has not yet been adjudicated by a Platform Administrator."
+          />
+        } @else {
+          <div class="adm-timeline">
+            @for (dec of item.decisionHistory; track dec.id) {
+              <article class="adm-timeline-item">
+                <div class="adm-timeline-item__head">
+                  <div class="adm-timeline-item__badges">
+                    <app-status-badge [state]="dec.decision" />
+                    <span class="adm-vd-pill">Evidence v{{ dec.evidenceVersion }}</span>
+                    <span class="adm-vd-pill">{{ dec.verifiedScope }}</span>
+                  </div>
+                  <span class="adm-timeline-time">
+                    {{ dec.timestamp | date: 'dd MMM yyyy, HH:mm' }} · {{ dec.adminName }}
+                  </span>
+                </div>
+                <p class="adm-timeline-reason">{{ dec.reason }}</p>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+  }
+}
+
+<app-confirm-modal
+  [open]="activeModal() !== null"
+  [title]="activeModal()?.title ?? ''"
+  [message]="activeModal()?.message ?? ''"
+  [confirmLabel]="activeModal()?.confirmLabel ?? 'Confirm'"
+  [variant]="activeModal()?.variant ?? 'primary'"
+  [loading]="submittingAction()"
+  [confirmDisabled]="!isModalFormValid()"
+  (confirmed)="confirmModalAction()"
+  (cancelled)="closeModal()"
+>
+  @if (activeModal(); as modal) {
+    <form class="adm-modal-form" [formGroup]="actionForm">
+      @if (modal.mode === 'approve') {
+        <div class="adm-modal-field">
+          <label class="bz-label" for="vd-scope">Verified Scope *</label>
+          <input
+            id="vd-scope"
+            type="text"
+            class="bz-input"
+            formControlName="verifiedScope"
+            placeholder="e.g. Residential & Commercial Building (CIDA C1)"
+          />
+        </div>
+
+        <div class="adm-modal-field">
+          <label class="bz-label" for="vd-expiry">Certificate Expiry Date *</label>
+          <input id="vd-expiry" type="date" class="bz-input" formControlName="expiresAt" />
+        </div>
+      }
+
+      @if (modal.mode === 'suspend') {
+        <div class="adm-modal-field">
+          <label class="bz-label" for="vd-policy">Governance Policy Reference *</label>
+          <input
+            id="vd-policy"
+            type="text"
+            class="bz-input bz-mono"
+            formControlName="policyRef"
+            placeholder="SEC-2026-001"
+          />
+        </div>
+      }
+
+      <div class="adm-modal-field">
+        <label class="bz-label" for="vd-reason">Mandatory Rationale / Audit Note (min 5 chars) *</label>
+        <textarea
+          id="vd-reason"
+          rows="3"
+          class="bz-textarea"
+          formControlName="reason"
+          placeholder="Document the compliance findings, missing evidence, or policy violation..."
+        ></textarea>
+      </div>
+    </form>
+  }
+</app-confirm-modal>

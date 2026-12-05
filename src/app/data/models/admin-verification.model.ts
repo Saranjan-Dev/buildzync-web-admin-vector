@@ -5,6 +5,13 @@ export interface VerificationEvidenceFile {
   docType: string;
   fileName: string;
   sizeLabel: string;
+  mimeType?: string;
+  uploadedBy?: string;
+  documentNumber?: string;
+  issuedDate?: string;
+  expiryDate?: string | null;
+  previewUrl?: string | null;
+  summaryLines?: string[];
 }
 
 export interface VerificationEvidenceVersion {
@@ -39,12 +46,20 @@ export interface VerificationSubmission {
   id: string;
   orgId: string;
   companyName: string;
+  tradingName: string;
+  district: string;
+  headOfficeAddress: string;
   applicantName: string;
   applicantEmail: string;
+  applicantPhone: string;
+  applicantUserId: string;
+  yearsInBusiness: number;
   businessRegNo: string;
   cidaGrade: string;
   accountStateSnapshot: UserAccountState;
   verificationState: BusinessVerificationState;
+  verifiedScope?: string | null;
+  expiresAt?: string | null;
   currentEvidenceVersion: number;
   evidenceHistory: VerificationEvidenceVersion[];
   checklist: VerificationChecklistItem[];
@@ -53,6 +68,23 @@ export interface VerificationSubmission {
   submittedAt: string;
   version: number;
 }
+
+export interface VerificationQueueQuery {
+  search?: string;
+  verificationState?: BusinessVerificationState | 'ALL';
+  accountState?: UserAccountState | 'ALL';
+  cidaGrade?: string | 'ALL';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ContractorSuspensionCommand {
+  policyRef: string;
+  reason: string;
+  expectedVersion: number;
+}
+
+export type VerificationStatusCounts = Record<BusinessVerificationState, number>;
 
 /**
  * POST /v1/admin/verification-submissions/{submissionId}/decision (GAP-ADM-04/05/06).

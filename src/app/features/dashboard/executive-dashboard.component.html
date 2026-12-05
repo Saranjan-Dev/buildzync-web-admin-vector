@@ -1,0 +1,338 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>Dashboard</span>
+    </div>
+    <h1 class="ap-page-title">Executive Governance Dashboard</h1>
+    <p class="ap-page-subtitle">
+      Platform registration health, accredited contractor volume, active construction projects, and
+      adjudication backlogs.
+    </p>
+  </div>
+
+  <div class="adm-dash-controls">
+    <div class="adm-timeframe-group" role="group" aria-label="Dashboard timeframe selector">
+      @for (opt of timeframeOptions; track opt.value) {
+        <button
+          type="button"
+          class="adm-timeframe-btn"
+          [class.is-active]="selectedTimeframe() === opt.value"
+          (click)="selectTimeframe(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+
+    <button
+      type="button"
+      class="bz-btn bz-btn-secondary"
+      [disabled]="loading()"
+      (click)="refresh()"
+    >
+      <app-bz-icon name="refresh" [size]="15" />
+      <span>Refresh</span>
+    </button>
+
+    <app-status-badge state="Pending" customLabel="ADM-SCR-003" [showDot]="false" />
+  </div>
+</header>
+
+<div class="ap-privacy-banner adm-dash-banner">
+  <app-bz-icon name="shield" [size]="18" />
+  <div>
+    <strong>Metadata-Only Governance Scope:</strong>
+    Aggregates exclude private project contract sums, contractor profit margins, unpublished site
+    diaries, and owner banking proofs.
+  </div>
+</div>
+
+@if (loading()) {
+  <section class="adm-kpi-grid" aria-busy="true" aria-label="Loading platform KPIs">
+    @for (skeleton of [1, 2, 3, 4, 5]; track skeleton) {
+      <div class="ap-card adm-kpi-card adm-kpi-skeleton"></div>
+    }
+  </section>
+
+  <section class="adm-charts-grid">
+    <div class="ap-card adm-chart-skeleton"></div>
+    <div class="ap-card adm-chart-skeleton"></div>
+  </section>
+} @else if (errorMessage(); as errText) {
+  <section class="ap-card adm-error-card">
+    <app-empty-state
+      icon="alert-triangle"
+      title="Unable to Load Dashboard Telemetry"
+      [description]="errText"
+    />
+    <div class="adm-error-card__actions">
+      <button type="button" class="bz-btn bz-btn-primary" (click)="refresh()">
+        <app-bz-icon name="refresh" [size]="15" />
+        <span>Retry</span>
+      </button>
+    </div>
+  </section>
+} @else if (stats(); as data) {
+  <section class="adm-kpi-grid" aria-label="Platform KPIs">
+    <a class="ap-card adm-kpi-card" routerLink="/admin/users">
+      <div class="adm-kpi-card__top">
+        <span class="adm-kpi-card__label">Total Project Owners</span>
+        <span class="adm-kpi-icon adm-kpi-icon--blue">
+          <app-bz-icon name="users" [size]="16" />
+        </span>
+      </div>
+      <div class="adm-kpi-card__value">{{ data.kpis.totalOwnersCount | number }}</div>
+      <div class="adm-kpi-card__meta">
+        <span>{{ data.kpis.totalRegisteredUsers | number }} total platform users</span>
+        @if (data.kpis.userGrowthPercent !== null) {
+          <span class="adm-trend-pill adm-trend-pill--up">+{{ data.kpis.userGrowthPercent }}%</span>
+        }
+      </div>
+    </a>
+
+    <a
+      class="ap-card adm-kpi-card"
+      routerLink="/admin/verifications"
+      [queryParams]="{ state: 'Verified' }"
+    >
+      <div class="adm-kpi-card__top">
+        <span class="adm-kpi-card__label">Verified Contractors</span>
+        <span class="adm-kpi-icon adm-kpi-icon--green">
+          <app-bz-icon name="check-circle" [size]="16" />
+        </span>
+      </div>
+      <div class="adm-kpi-card__value">{{ data.kpis.verifiedContractorsCount | number }}</div>
+      <div class="adm-kpi-card__meta">
+        <span>BRN &amp; CIDA accredited firms</span>
+      </div>
+    </a>
+
+    <a
+      class="ap-card adm-kpi-card"
+      routerLink="/admin/verifications"
+      [queryParams]="{ state: 'Pending Review' }"
+    >
+      <div class="adm-kpi-card__top">
+        <span class="adm-kpi-card__label">Pending Verifications</span>
+        <span class="adm-kpi-icon adm-kpi-icon--orange">
+          <app-bz-icon name="shield" [size]="16" />
+        </span>
+      </div>
+      <div class="adm-kpi-card__value">{{ data.kpis.pendingVerificationsCount | number }}</div>
+      <div class="adm-kpi-card__meta">
+        <span>{{ data.kpis.appealedVerificationsCount }} formal appeals queued</span>
+      </div>
+    </a>
+
+    <a class="ap-card adm-kpi-card" routerLink="/admin/projects">
+      <div class="adm-kpi-card__top">
+        <span class="adm-kpi-card__label">Active Projects</span>
+        <span class="adm-kpi-icon adm-kpi-icon--navy">
+          <app-bz-icon name="briefcase" [size]="16" />
+        </span>
+      </div>
+      <div class="adm-kpi-card__value">{{ data.kpis.activeProjectsCount | number }}</div>
+      <div class="adm-kpi-card__meta">
+        <span>Metadata-only oversight</span>
+        @if (data.kpis.projectGrowthPercent !== null) {
+          <span class="adm-trend-pill adm-trend-pill--up">+{{ data.kpis.projectGrowthPercent }}%</span>
+        }
+      </div>
+    </a>
+
+    <a
+      class="ap-card adm-kpi-card"
+      routerLink="/admin/verifications"
+      [queryParams]="{ state: 'Appealed' }"
+    >
+      <div class="adm-kpi-card__top">
+        <span class="adm-kpi-card__label">Open Disputes &amp; Appeals</span>
+        <span class="adm-kpi-icon adm-kpi-icon--red">
+          <app-bz-icon name="alert-triangle" [size]="16" />
+        </span>
+      </div>
+      <div class="adm-kpi-card__value">{{ data.kpis.openDisputesCount | number }}</div>
+      <div class="adm-kpi-card__meta">
+        <span>Compliance &amp; suspension reviews</span>
+      </div>
+    </a>
+  </section>
+
+  <section class="adm-charts-grid">
+    <article class="ap-card adm-panel">
+      <header class="adm-panel__header">
+        <div>
+          <h2 class="ap-section-title">Registration &amp; Project Activity</h2>
+          <p class="adm-panel__sub">
+            Periodic onboarding velocity across Owners, Contractor firms, and Active Projects
+          </p>
+        </div>
+        <div class="adm-chart-legend">
+          <span class="adm-legend-item">
+            <span class="adm-legend-dot" style="background: #00A8FF"></span>Owners
+          </span>
+          <span class="adm-legend-item">
+            <span class="adm-legend-dot" style="background: #FF7A00"></span>Contractors
+          </span>
+          <span class="adm-legend-item">
+            <span class="adm-legend-dot" style="background: #10B981"></span>Projects
+          </span>
+        </div>
+      </header>
+
+      @if (trendChart(); as chart) {
+        <div class="adm-svg-wrap">
+          <svg viewBox="0 0 560 220" class="adm-trend-svg" role="img" aria-label="Platform growth trends">
+            @for (grid of chart.gridLines; track grid.y) {
+              <line x1="42" [attr.y1]="grid.y" x2="538" [attr.y2]="grid.y" class="adm-grid-line" />
+              <text x="34" [attr.y]="grid.y + 4" text-anchor="end" class="adm-axis-text">
+                {{ grid.value }}
+              </text>
+            }
+
+            <polyline
+              [attr.points]="chart.ownersLine"
+              fill="none"
+              stroke="#00A8FF"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <polyline
+              [attr.points]="chart.projectsLine"
+              fill="none"
+              stroke="#10B981"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <polyline
+              [attr.points]="chart.contractorsLine"
+              fill="none"
+              stroke="#FF7A00"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+
+            @for (pt of chart.ownersPoints; track pt.label) {
+              <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="4" fill="#00A8FF" stroke="#FFFFFF" stroke-width="1.5">
+                <title>{{ pt.label }} — Owners: {{ pt.value }}</title>
+              </circle>
+            }
+            @for (pt of chart.projectsPoints; track pt.label) {
+              <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="4" fill="#10B981" stroke="#FFFFFF" stroke-width="1.5">
+                <title>{{ pt.label }} — Projects: {{ pt.value }}</title>
+              </circle>
+            }
+            @for (pt of chart.contractorsPoints; track pt.label) {
+              <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="4" fill="#FF7A00" stroke="#FFFFFF" stroke-width="1.5">
+                <title>{{ pt.label }} — Contractors: {{ pt.value }}</title>
+              </circle>
+            }
+
+            @for (lbl of chart.labels; track lbl.text) {
+              <text [attr.x]="lbl.x" y="206" text-anchor="middle" class="adm-axis-text">
+                {{ lbl.text }}
+              </text>
+            }
+          </svg>
+        </div>
+      }
+    </article>
+
+    <article class="ap-card adm-panel">
+      <header class="adm-panel__header">
+        <div>
+          <h2 class="ap-section-title">User Role Distribution</h2>
+          <p class="adm-panel__sub">
+            Updated {{ data.generatedAt | date: 'dd MMM yyyy, HH:mm' }}
+          </p>
+        </div>
+      </header>
+
+      <div class="adm-donut-layout">
+        <div class="adm-donut-wrap">
+          <svg viewBox="0 0 180 180" class="adm-donut-svg" role="img" aria-label="User role breakdown">
+            <circle cx="90" cy="90" r="64" fill="none" stroke="#E2E8F0" stroke-width="22" />
+            @for (seg of donutSegments(); track seg.role) {
+              <circle
+                cx="90"
+                cy="90"
+                r="64"
+                fill="none"
+                [attr.stroke]="seg.color"
+                stroke-width="22"
+                [attr.stroke-dasharray]="seg.dashArray"
+                [attr.stroke-dashoffset]="seg.dashOffset"
+                transform="rotate(-90 90 90)"
+              >
+                <title>{{ seg.label }}: {{ seg.count }} ({{ seg.percentage }}%)</title>
+              </circle>
+            }
+          </svg>
+          <div class="adm-donut-center">
+            <span class="adm-donut-center__value">{{ data.kpis.totalRegisteredUsers | number }}</span>
+            <span class="adm-donut-center__label">Accounts</span>
+          </div>
+        </div>
+
+        <ul class="adm-role-list">
+          @for (seg of donutSegments(); track seg.role) {
+            <li class="adm-role-list__item">
+              <span class="adm-role-list__left">
+                <span class="adm-legend-dot" [style.background]="seg.color"></span>
+                <span>{{ seg.label }}</span>
+              </span>
+              <span class="adm-role-list__right">
+                <strong>{{ seg.count | number }}</strong>
+                <span class="adm-role-pct">{{ seg.percentage }}%</span>
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    </article>
+  </section>
+
+  <section class="ap-card adm-panel">
+    <header class="adm-panel__header">
+      <div>
+        <h2 class="ap-section-title">Quick Action Governance Queues</h2>
+        <p class="adm-panel__sub">
+          Jump directly into verification cases, appeals, and scoped oversight workflows.
+        </p>
+      </div>
+      <a class="bz-btn bz-btn-secondary bz-btn-sm" routerLink="/admin/verifications">
+        <span>Open Full Verification Queue</span>
+        <app-bz-icon name="chevron-right" [size]="14" />
+      </a>
+    </header>
+
+    <div class="adm-queue-grid">
+      @for (queue of data.quickActionQueues; track queue.id) {
+        <div class="adm-queue-card">
+          <div class="adm-queue-card__head">
+            <app-status-badge
+              [state]="priorityBadgeState(queue.priority)"
+              [customLabel]="priorityLabel(queue.priority)"
+            />
+            <span class="adm-queue-card__count">{{ queue.count | number }}</span>
+          </div>
+          <h3 class="adm-queue-card__title">{{ queue.title }}</h3>
+          <p class="adm-queue-card__desc">{{ queue.description }}</p>
+          <a
+            class="bz-btn bz-btn-secondary bz-btn-sm adm-queue-card__cta"
+            [routerLink]="queue.route"
+            [queryParams]="queue.queryParams ?? null"
+          >
+            <span>{{ queue.ctaLabel }}</span>
+            <app-bz-icon name="chevron-right" [size]="14" />
+          </a>
+        </div>
+      }
+    </div>
+  </section>
+}
