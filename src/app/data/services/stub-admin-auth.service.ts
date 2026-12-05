@@ -3,6 +3,8 @@ import { Observable, delay, of, throwError } from 'rxjs';
 import { AdminAuthService } from '../../core/auth/admin-auth.service';
 import {
   AdminAuthSessionResponse,
+  AdminMfaConfirmRequest,
+  AdminMfaSetupResponse,
   AdminMfaVerifyRequest,
   AdminPrincipal,
   AdminSessionState,
@@ -91,7 +93,12 @@ export class StubAdminAuthService extends AdminAuthService {
     return of({
       challengeId,
       mfaRequired: true,
+      mfaSetupRequired: false,
+      mfaChallengeToken: `stub-chl-${challengeId}`,
+      mfaSetupToken: null,
       expiresAt,
+      email,
+      fullName: this.deriveDisplayName(email),
     }).pipe(delay(280));
   }
 
@@ -99,7 +106,11 @@ export class StubAdminAuthService extends AdminAuthService {
     const code = request.code.trim();
     const staged = this.stagedChallenge;
 
-    if (!staged || staged.challengeId !== request.challengeId || Date.now() > staged.expiresAtMs) {
+    if (
+      !staged ||
+      (request.challengeId && staged.challengeId !== request.challengeId) ||
+      Date.now() > staged.expiresAtMs
+    ) {
       return this.failWith({
         status: 401,
         code: 'MFA_CHALLENGE_EXPIRED',
@@ -128,6 +139,7 @@ export class StubAdminAuthService extends AdminAuthService {
         phone: '+94 11 245 8900',
         role: 'PlatformAdmin',
         mfaEnabled: true,
+        mfaVerified: true,
         tokenVersion: 1,
         preferredLocale: 'en',
         avatarUrl: null,
@@ -140,6 +152,68 @@ export class StubAdminAuthService extends AdminAuthService {
     this.setSession(response);
 
     return of(response).pipe(delay(280));
+  }
+
+  override enableMfa(setupToken: string): Observable<AdminMfaSetupResponse> {
+    if (!setupToken) {
+      return this.failWith({
+        status: 401,
+        code: 'INVALID_MFA_SETUP_TOKEN',
+        message: 'MFA setup token is required.',
+      });
+    }
+    const secret = 'JBSWY3DPEHPK3PXP';
+    return of({
+      setupId: `mfs-${Date.now()}`,
+      secret,
+      otpauthUri: `otpauth://totp/BuildZync:admin@buildzync.lk?secret=${secret}&issuer=BuildZync&algorithm=SHA1&digits=6&period=30`,
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      issuer: 'BuildZync',
+      algorithm: 'SHA1',
+      digits: 6,
+      periodSeconds: 30,
+    }).pipe(delay(150));
+  }
+
+  override confirmMfa(request: AdminMfaConfirmRequest): Observable<AdminAuthSessionResponse> {
+    if (!request.setupToken || !/^\d{6}$/.test(request.code.trim())) {
+      return this.failWith({
+        status: 401,
+        code: 'INVALID_MFA_CODE',
+        message: 'Invalid 6-digit authenticator verification code.',
+      });
+    }
+    const expiresAt = new Date(Date.now() + SESSION_DURATION_MS).toISOString();
+    const response: AdminAuthSessionResponse = {
+      accessToken: `bz-adm-stub-jwt.setup.${Date.now()}`,
+      expiresAt,
+      mfaVerified: true,
+      principal: {
+        id: 'adm-001',
+        fullName: 'Platform Admin',
+        email: 'admin@buildzync.lk',
+        phone: '+94 11 245 8900',
+        role: 'PlatformAdmin',
+        mfaEnabled: true,
+        mfaVerified: true,
+        tokenVersion: 1,
+        preferredLocale: 'en',
+        avatarUrl: null,
+        lastLoginAt: new Date().toISOString(),
+        failedLoginAttempts: 0,
+      },
+    };
+    this.setSession(response);
+    return of(response).pipe(delay(200));
+  }
+
+  override ensureSessionVerified(): Observable<boolean> {
+    return of(
+      this.isAuthenticated() &&
+        !this.isSessionExpired() &&
+        this.isMfaVerified() &&
+        this.hasRole('PlatformAdmin'),
+    );
   }
 
   override signOut(): Observable<void> {

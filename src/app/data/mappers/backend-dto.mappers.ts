@@ -81,15 +81,33 @@ export interface BackendAuthUserSummary {
   preferredLocale?: string | null;
   emailVerified: boolean;
   mfaEnabled: boolean;
+  mfaVerified?: boolean;
 }
 
 export interface BackendAuthResponse {
-  accessToken: string;
-  accessTokenExpiresAt: string;
-  refreshToken: string;
-  refreshTokenExpiresAt: string;
+  accessToken: string | null;
+  accessTokenExpiresAt: string | null;
+  refreshToken: string | null;
+  refreshTokenExpiresAt: string | null;
   user: BackendAuthUserSummary;
   tokenType: string;
+  mfaRequired?: boolean;
+  mfaSetupRequired?: boolean;
+  mfaChallengeToken?: string | null;
+  mfaSetupToken?: string | null;
+  mfaChallengeId?: string | null;
+  mfaChallengeExpiresAt?: string | null;
+}
+
+export interface BackendMfaSetupResponse {
+  setupId: string;
+  secret: string;
+  otpauthUri: string;
+  expiresAt: string;
+  issuer?: string;
+  algorithm?: string;
+  digits?: number;
+  periodSeconds?: number;
 }
 
 export interface BackendCurrentUserResponse {
@@ -105,6 +123,7 @@ export interface BackendCurrentUserResponse {
   preferredLocale?: string | null;
   emailVerified: boolean;
   mfaEnabled: boolean;
+  mfaVerified?: boolean;
   profilePhotoUrl?: string | null;
   lastLoginAt?: string | null;
   createdAt: string;
@@ -763,6 +782,7 @@ export function mapAuthUserToPrincipal(user: BackendAuthUserSummary): AdminPrinc
     phone: '',
     role: 'PlatformAdmin',
     mfaEnabled: user.mfaEnabled,
+    mfaVerified: Boolean(user.mfaVerified),
     tokenVersion: 1,
     preferredLocale: normalizeLocale(user.preferredLocale),
     avatarUrl: null,
@@ -782,6 +802,7 @@ export function mapCurrentUserToPrincipal(
     phone: user.phone ?? '',
     role: 'PlatformAdmin',
     mfaEnabled: user.mfaEnabled,
+    mfaVerified: Boolean(user.mfaVerified),
     tokenVersion: existing?.tokenVersion ?? 1,
     preferredLocale: normalizeLocale(user.preferredLocale),
     avatarUrl: user.profilePhotoUrl ?? null,

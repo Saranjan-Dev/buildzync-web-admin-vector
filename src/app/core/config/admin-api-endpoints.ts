@@ -5,6 +5,9 @@
 export const ADMIN_API_ENDPOINTS = {
   auth: {
     login: '/auth/login',
+    mfaVerify: '/auth/mfa/verify',
+    mfaEnable: '/me/mfa/enable',
+    mfaConfirm: '/me/mfa/confirm',
     refresh: '/auth/refresh',
     logout: '/auth/logout',
     me: '/auth/me',

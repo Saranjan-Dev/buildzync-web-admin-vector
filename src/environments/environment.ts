@@ -5,5 +5,5 @@ export const environment: AppEnvironment = {
   appName: 'BuildZync Platform Admin',
   apiBaseUrl: 'http://localhost:5204/api/v1',
   useCookieAuth: false,
-  mfaRequired: false,
+  mfaRequired: true,
 };

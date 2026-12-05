@@ -50,14 +50,21 @@ export const adminAuthInterceptor: HttpInterceptorFn = (req, next) => {
   const isLoginReq = isAuthEndpoint(req.url, '/auth/login');
   const isRefreshReq = isAuthEndpoint(req.url, '/auth/refresh');
   const isLogoutReq = isAuthEndpoint(req.url, '/auth/logout');
-  const skipAuthHeader = req.context.get(SKIP_AUTH_HEADER) || isLoginReq || isRefreshReq;
+  const isMfaVerifyReq = isAuthEndpoint(req.url, '/auth/mfa/verify');
+  const isMfaSetupReq =
+    isAuthEndpoint(req.url, '/me/mfa/enable') ||
+    isAuthEndpoint(req.url, '/me/mfa/confirm') ||
+    isAuthEndpoint(req.url, '/auth/mfa/enable') ||
+    isAuthEndpoint(req.url, '/auth/mfa/confirm');
+  const skipAuthHeader =
+    req.context.get(SKIP_AUTH_HEADER) || isLoginReq || isRefreshReq || isMfaVerifyReq;
 
   const token = authService.getAccessToken();
   const headers: Record<string, string> = {
     'X-Correlation-Id': req.headers.get('X-Correlation-Id') ?? createCorrelationId(),
   };
 
-  if (token && !skipAuthHeader) {
+  if (token && !skipAuthHeader && !req.headers.has('Authorization')) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
@@ -68,7 +75,7 @@ export const adminAuthInterceptor: HttpInterceptorFn = (req, next) => {
 
   const redirectToLogin = (): void => {
     authService.clearSession();
-    void router.navigate(['/login'], {
+    void router.navigate(['/admin/auth'], {
       queryParams: { reason: 'session_expired' },
     });
   };
@@ -80,8 +87,8 @@ export const adminAuthInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       if (error.status === 401) {
-        // Never attempt token refresh on login, refresh, logout, or already-retried requests
-        if (isLoginReq) {
+        // Never attempt token refresh on login, MFA verification/setup, refresh, logout, or retried requests
+        if (isLoginReq || isMfaVerifyReq || isMfaSetupReq) {
           return throwError(() => error);
         }
 

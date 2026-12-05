@@ -9,11 +9,14 @@ import {
   BackendAuthResponse,
   BackendCommandReceipt,
   BackendCurrentUserResponse,
+  BackendMfaSetupResponse,
   mapAuthUserToPrincipal,
   mapCurrentUserToPrincipal,
 } from '../mappers/backend-dto.mappers';
 import {
   AdminAuthSessionResponse,
+  AdminMfaConfirmRequest,
+  AdminMfaSetupResponse,
   AdminMfaVerifyRequest,
   AdminPrincipal,
   AdminSessionState,
@@ -35,6 +38,14 @@ interface PersistedAdminSession {
   principal: AdminPrincipal;
 }
 
+interface DecodedJwtClaims {
+  mfaVerified: boolean;
+  hasMfaClaim: boolean;
+  purpose: string | null;
+  role: string | null;
+  exp: number | null;
+}
+
 const INITIAL_SESSION_STATE: AdminSessionState = {
   isAuthenticated: false,
   mfaVerified: false,
@@ -43,8 +54,40 @@ const INITIAL_SESSION_STATE: AdminSessionState = {
   principal: null,
 };
 
+function decodeJwtPayload(token: string | null): DecodedJwtClaims | null {
+  if (!token) {
+    return null;
+  }
+  const parts = token.split('.');
+  if (parts.length < 2) {
+    return null;
+  }
+
+  try {
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const json = atob(padded);
+    const payload = JSON.parse(json) as Record<string, unknown>;
+
+    const rawMfa = payload['mfa_verified'];
+    const hasMfaClaim = rawMfa !== undefined && rawMfa !== null;
+    const mfaVerified =
+      rawMfa === true ||
+      (typeof rawMfa === 'string' && rawMfa.trim().toLowerCase() === 'true');
+
+    const purpose = typeof payload['purpose'] === 'string' ? payload['purpose'] : null;
+    const role = typeof payload['role'] === 'string' ? payload['role'] : null;
+    const exp = typeof payload['exp'] === 'number' ? payload['exp'] : null;
+
+    return { mfaVerified, hasMfaClaim, purpose, role, exp };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Live HTTP implementation of AdminAuthService wired to BuildZync.Api `/api/v1/auth/*` endpoints.
+ * Live HTTP implementation of AdminAuthService wired to BuildZync.Api `/api/v1/auth/*` and `/api/v1/me/mfa/*`.
  */
 @Injectable()
 export class HttpAdminAuthService extends AdminAuthService {
@@ -54,6 +97,7 @@ export class HttpAdminAuthService extends AdminAuthService {
   private readonly _refreshExpiresAt = signal<string | null>(null);
   private readonly _pendingVerificationsCount = signal<number>(0);
   private readonly _hasUnreadNotifications = signal<boolean>(false);
+  private serverSessionValidated = false;
 
   override readonly session = this._session.asReadonly();
   override readonly currentAdmin = computed<AdminPrincipal | null>(
@@ -99,6 +143,38 @@ export class HttpAdminAuthService extends AdminAuthService {
             return throwError(() => forbidden);
           }
 
+          if (authResponse.mfaRequired) {
+            this.clearSession();
+            return of<AdminSignInChallengeResponse>({
+              challengeId: authResponse.mfaChallengeId ?? '',
+              mfaRequired: true,
+              mfaSetupRequired: false,
+              mfaChallengeToken: authResponse.mfaChallengeToken ?? null,
+              mfaSetupToken: null,
+              expiresAt:
+                authResponse.mfaChallengeExpiresAt ??
+                new Date(Date.now() + 5 * 60_000).toISOString(),
+              email: authResponse.user.email,
+              fullName: authResponse.user.fullName,
+            });
+          }
+
+          if (authResponse.mfaSetupRequired) {
+            this.clearSession();
+            return of<AdminSignInChallengeResponse>({
+              challengeId: '',
+              mfaRequired: false,
+              mfaSetupRequired: true,
+              mfaChallengeToken: null,
+              mfaSetupToken: authResponse.mfaSetupToken ?? null,
+              expiresAt:
+                authResponse.mfaChallengeExpiresAt ??
+                new Date(Date.now() + 10 * 60_000).toISOString(),
+              email: authResponse.user.email,
+              fullName: authResponse.user.fullName,
+            });
+          }
+
           this.applyAuthResponse(authResponse);
 
           return this.loadCurrentAdmin().pipe(
@@ -107,7 +183,12 @@ export class HttpAdminAuthService extends AdminAuthService {
               (): AdminSignInChallengeResponse => ({
                 challengeId: '',
                 mfaRequired: false,
-                expiresAt: authResponse.accessTokenExpiresAt,
+                mfaSetupRequired: false,
+                mfaChallengeToken: null,
+                mfaSetupToken: null,
+                expiresAt: authResponse.accessTokenExpiresAt ?? '',
+                email: authResponse.user.email,
+                fullName: authResponse.user.fullName,
               }),
             ),
           );
@@ -115,24 +196,104 @@ export class HttpAdminAuthService extends AdminAuthService {
       );
   }
 
-  override verifyMfa(_request: AdminMfaVerifyRequest): Observable<AdminAuthSessionResponse> {
-    const current = this._session();
-    if (current.isAuthenticated && current.principal && current.expiresAt) {
-      return of({
-        accessToken: current.accessToken,
-        expiresAt: current.expiresAt,
-        mfaVerified: current.mfaVerified,
-        principal: current.principal,
-      });
+  override verifyMfa(request: AdminMfaVerifyRequest): Observable<AdminAuthSessionResponse> {
+    if (!request.mfaChallengeToken) {
+      return throwError(
+        (): ApiErrorEnvelope => ({
+          status: 401,
+          code: 'CHALLENGE_EXPIRED',
+          message: 'MFA challenge token is missing or expired. Please sign in again.',
+        }),
+      );
     }
 
-    return throwError(
-      (): ApiErrorEnvelope => ({
-        status: 401,
-        code: 'CHALLENGE_EXPIRED',
-        message: 'Authentication session expired. Please sign in with your credentials.',
-      }),
-    );
+    const anonymousCtx = new HttpContext().set(SKIP_AUTH_HEADER, true);
+    return this.api
+      .post<
+        BackendAuthResponse,
+        {
+          mfaChallengeToken: string;
+          challengeId?: string;
+          code: string;
+          clientLabel: string;
+        }
+      >(
+        ADMIN_API_ENDPOINTS.auth.mfaVerify,
+        {
+          mfaChallengeToken: request.mfaChallengeToken,
+          challengeId: request.challengeId || undefined,
+          code: request.code.trim(),
+          clientLabel: CLIENT_LABEL,
+        },
+        { context: anonymousCtx },
+      )
+      .pipe(
+        switchMap((authResponse) => this.finalizeVerifiedAuthResponse(authResponse)),
+      );
+  }
+
+  override enableMfa(setupToken: string): Observable<AdminMfaSetupResponse> {
+    if (!setupToken) {
+      return throwError(
+        (): ApiErrorEnvelope => ({
+          status: 401,
+          code: 'INVALID_MFA_SETUP_TOKEN',
+          message: 'MFA setup session is missing or expired. Please sign in again.',
+        }),
+      );
+    }
+
+    const setupCtx = new HttpContext().set(SKIP_AUTH_HEADER, true);
+    return this.api
+      .post<BackendMfaSetupResponse, Record<string, never>>(
+        ADMIN_API_ENDPOINTS.auth.mfaEnable,
+        {},
+        {
+          headers: { Authorization: `Bearer ${setupToken}` },
+          context: setupCtx,
+        },
+      )
+      .pipe(
+        map((dto) => ({
+          setupId: dto.setupId,
+          secret: dto.secret,
+          otpauthUri: dto.otpauthUri,
+          expiresAt: dto.expiresAt,
+          issuer: dto.issuer ?? 'BuildZync',
+          algorithm: dto.algorithm ?? 'SHA1',
+          digits: dto.digits ?? 6,
+          periodSeconds: dto.periodSeconds ?? 30,
+        })),
+      );
+  }
+
+  override confirmMfa(request: AdminMfaConfirmRequest): Observable<AdminAuthSessionResponse> {
+    if (!request.setupToken) {
+      return throwError(
+        (): ApiErrorEnvelope => ({
+          status: 401,
+          code: 'INVALID_MFA_SETUP_TOKEN',
+          message: 'MFA setup session is missing or expired. Please sign in again.',
+        }),
+      );
+    }
+
+    const setupCtx = new HttpContext().set(SKIP_AUTH_HEADER, true);
+    return this.api
+      .post<BackendAuthResponse, { code: string; clientLabel: string }>(
+        ADMIN_API_ENDPOINTS.auth.mfaConfirm,
+        {
+          code: request.code.trim(),
+          clientLabel: CLIENT_LABEL,
+        },
+        {
+          headers: { Authorization: `Bearer ${request.setupToken}` },
+          context: setupCtx,
+        },
+      )
+      .pipe(
+        switchMap((authResponse) => this.finalizeVerifiedAuthResponse(authResponse)),
+      );
   }
 
   override refreshSession(): Observable<AdminAuthSessionResponse> {
@@ -179,19 +340,71 @@ export class HttpAdminAuthService extends AdminAuthService {
     return this.api
       .get<BackendCurrentUserResponse>(ADMIN_API_ENDPOINTS.auth.me)
       .pipe(
-        map((me) => mapCurrentUserToPrincipal(me, this._session().principal)),
+        map((me) => {
+          const jwtClaims = decodeJwtPayload(this._session().accessToken);
+          const mfaVerified =
+            me.mfaVerified !== undefined
+              ? Boolean(me.mfaVerified)
+              : Boolean(jwtClaims?.mfaVerified);
+          const principal = mapCurrentUserToPrincipal(me, this._session().principal);
+          return {
+            ...principal,
+            mfaVerified,
+          };
+        }),
         tap((principal) => {
           const current = this._session();
           if (current.isAuthenticated) {
             const nextState: AdminSessionState = {
               ...current,
+              mfaVerified: principal.mfaVerified,
               principal,
             };
             this._session.set(nextState);
             this.persistSession(nextState);
+            this.serverSessionValidated = true;
           }
         }),
       );
+  }
+
+  override ensureSessionVerified(): Observable<boolean> {
+    if (!this.isAuthenticated() || this.isSessionExpired()) {
+      return of(false);
+    }
+
+    if (this.serverSessionValidated) {
+      return of(this.isMfaVerified() && this.hasRole('PlatformAdmin'));
+    }
+
+    const jwtClaims = decodeJwtPayload(this._session().accessToken);
+    const jwtUnexpired = jwtClaims !== null && (!jwtClaims.exp || jwtClaims.exp * 1000 > Date.now());
+    if (jwtUnexpired && jwtClaims.hasMfaClaim && !jwtClaims.mfaVerified) {
+      return of(false);
+    }
+
+    return this.loadCurrentAdmin().pipe(
+      map(() => this.isMfaVerified() && this.hasRole('PlatformAdmin')),
+      catchError((err: unknown) => {
+        const status =
+          typeof err === 'object' && err !== null && 'status' in err
+            ? Number((err as Partial<ApiErrorEnvelope>).status)
+            : 0;
+        if (status === 401 || status === 403) {
+          this.clearSession();
+          return of(false);
+        }
+
+        return of(
+          Boolean(
+            jwtUnexpired &&
+              jwtClaims?.hasMfaClaim &&
+              jwtClaims.mfaVerified &&
+              this.hasRole('PlatformAdmin'),
+          ),
+        );
+      }),
+    );
   }
 
   override signOut(): Observable<void> {
@@ -224,6 +437,7 @@ export class HttpAdminAuthService extends AdminAuthService {
   }
 
   override clearSession(): void {
+    this.serverSessionValidated = false;
     this._session.set(INITIAL_SESSION_STATE);
     this._refreshToken.set(null);
     this._refreshExpiresAt.set(null);
@@ -269,7 +483,47 @@ export class HttpAdminAuthService extends AdminAuthService {
     this._hasUnreadNotifications.set(hasUnread);
   }
 
+  private finalizeVerifiedAuthResponse(
+    authResponse: BackendAuthResponse,
+  ): Observable<AdminAuthSessionResponse> {
+    if (authResponse.user.role !== 'PlatformAdmin') {
+      this.clearSession();
+      const forbidden: ApiErrorEnvelope = {
+        status: 403,
+        code: 'PLATFORM_ADMIN_REQUIRED',
+        message: 'Access restricted: only PlatformAdmin accounts can sign in to the Admin Console.',
+      };
+      return throwError(() => forbidden);
+    }
+
+    const sessionResponse = this.applyAuthResponse(authResponse);
+    return this.loadCurrentAdmin().pipe(
+      catchError(() => of(sessionResponse.principal)),
+      map((principal) => ({
+        accessToken: this._session().accessToken ?? sessionResponse.accessToken,
+        expiresAt: this._session().expiresAt ?? sessionResponse.expiresAt,
+        mfaVerified: this._session().mfaVerified,
+        principal,
+      })),
+    );
+  }
+
   private applyAuthResponse(authResponse: BackendAuthResponse): AdminAuthSessionResponse {
+    if (!authResponse.accessToken || !authResponse.refreshToken) {
+      const incomplete: ApiErrorEnvelope = {
+        status: 401,
+        code: 'INCOMPLETE_AUTH_SESSION',
+        message: 'Server did not return a complete JWT access and refresh token session.',
+      };
+      throw incomplete;
+    }
+
+    const jwtClaims = decodeJwtPayload(authResponse.accessToken);
+    const mfaVerified =
+      jwtClaims && jwtClaims.hasMfaClaim
+        ? (jwtClaims.purpose === null || jwtClaims.purpose === 'access') && jwtClaims.mfaVerified
+        : Boolean(authResponse.user.mfaVerified);
+
     const existingPrincipal = this._session().principal;
     const mappedPrincipal = mapAuthUserToPrincipal(authResponse.user);
     const principal: AdminPrincipal = existingPrincipal
@@ -278,16 +532,25 @@ export class HttpAdminAuthService extends AdminAuthService {
           phone: existingPrincipal.phone,
           avatarUrl: existingPrincipal.avatarUrl,
           tokenVersion: existingPrincipal.tokenVersion,
+          mfaVerified,
         }
-      : mappedPrincipal;
+      : {
+          ...mappedPrincipal,
+          mfaVerified,
+        };
 
+    const expiresAt = authResponse.accessTokenExpiresAt ?? new Date(Date.now() + 15 * 60_000).toISOString();
+    const refreshExpiresAt =
+      authResponse.refreshTokenExpiresAt ?? new Date(Date.now() + 14 * 86_400_000).toISOString();
+
+    this.serverSessionValidated = false;
     this._refreshToken.set(authResponse.refreshToken);
-    this._refreshExpiresAt.set(authResponse.refreshTokenExpiresAt);
+    this._refreshExpiresAt.set(refreshExpiresAt);
 
     const sessionResponse: AdminAuthSessionResponse = {
       accessToken: authResponse.accessToken,
-      expiresAt: authResponse.accessTokenExpiresAt,
-      mfaVerified: true,
+      expiresAt,
+      mfaVerified,
       principal,
     };
 
@@ -310,6 +573,12 @@ export class HttpAdminAuthService extends AdminAuthService {
         return;
       }
 
+      const jwtClaims = decodeJwtPayload(parsed.accessToken);
+      if (jwtClaims?.purpose === 'mfa_challenge' || jwtClaims?.purpose === 'mfa_setup') {
+        this.removePersistedSession();
+        return;
+      }
+
       const refreshExpMs = parsed.refreshExpiresAt ? Date.parse(parsed.refreshExpiresAt) : NaN;
       const accessExpMs = parsed.expiresAt ? Date.parse(parsed.expiresAt) : NaN;
       const refreshValid = !Number.isNaN(refreshExpMs) && refreshExpMs > Date.now();
@@ -320,14 +589,23 @@ export class HttpAdminAuthService extends AdminAuthService {
         return;
       }
 
+      const mfaVerified =
+        jwtClaims && jwtClaims.hasMfaClaim
+          ? jwtClaims.mfaVerified
+          : Boolean(parsed.mfaVerified);
+
+      this.serverSessionValidated = false;
       this._refreshToken.set(parsed.refreshToken);
       this._refreshExpiresAt.set(parsed.refreshExpiresAt ?? null);
       this._session.set({
         isAuthenticated: true,
-        mfaVerified: parsed.mfaVerified ?? true,
+        mfaVerified,
         accessToken: parsed.accessToken,
         expiresAt: parsed.expiresAt ?? null,
-        principal: parsed.principal,
+        principal: {
+          ...parsed.principal,
+          mfaVerified,
+        },
       });
     } catch {
       this.removePersistedSession();

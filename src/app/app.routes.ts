@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminAuthGuard, adminRoleGuard } from './core/guards';
+import { AdminLoginComponent } from './features/auth/admin-login.component';
 import { AdminShellComponent } from './layouts/admin-shell/admin-shell.component';
 
 export const routes: Routes = [
@@ -11,8 +12,7 @@ export const routes: Routes = [
     path: 'admin/auth',
     title: 'Sign In | BuildZync Platform Admin',
     data: { screenId: 'ADM-SCR-001', breadcrumb: 'Sign In' },
-    loadComponent: () =>
-      import('./features/auth/admin-login.component').then((m) => m.AdminLoginComponent),
+    component: AdminLoginComponent,
   },
 
   {

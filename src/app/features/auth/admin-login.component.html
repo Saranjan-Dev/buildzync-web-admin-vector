@@ -25,12 +25,18 @@
     <div class="ap-card adm-auth-card">
       <div class="adm-auth-card__head">
         <div>
-          <h2>{{ mfaChallenge() ? 'Two-Factor Verification' : 'Admin Console Sign-In' }}</h2>
+          <h2>{{ cardTitle() }}</h2>
           <p class="adm-auth-card__subtitle">
-            @if (mfaChallenge()) {
-              Enter the 6-digit authenticator code for <strong>{{ stagedEmail() }}</strong>.
-            } @else {
-              Sign in with your provisioned Platform Admin credentials.
+            @switch (step()) {
+              @case ('mfa-challenge') {
+                Enter the 6-digit authenticator code for <strong>{{ stagedEmail() }}</strong>.
+              }
+              @case ('mfa-setup') {
+                Enroll an authenticator app (Google Authenticator, Microsoft Authenticator, or 1Password) for <strong>{{ stagedEmail() }}</strong>.
+              }
+              @default {
+                Sign in with your provisioned Platform Admin credentials.
+              }
             }
           </p>
         </div>
@@ -51,111 +57,244 @@
         </div>
       }
 
-      @if (!mfaChallenge()) {
-        <form
-          class="adm-auth-form"
-          [formGroup]="credentialsForm"
-          (ngSubmit)="submitCredentials()"
-          novalidate
-        >
-          <div class="adm-field">
-            <label class="bz-label" for="adm-email">Administrator Email</label>
-            <input
-              id="adm-email"
-              type="email"
-              class="bz-input"
-              formControlName="email"
-              autocomplete="username"
-              placeholder="admin@buildzync.lk"
-              [attr.aria-invalid]="hasFieldError('credentials', 'email')"
-            />
-            @if (hasFieldError('credentials', 'email')) {
-              <span class="adm-field-error">Enter a valid administrator email address.</span>
-            }
-          </div>
-
-          <div class="adm-field">
-            <label class="bz-label" for="adm-password">Password</label>
-            <div class="adm-password-wrap">
-              <input
-                id="adm-password"
-                [type]="showPassword() ? 'text' : 'password'"
-                class="bz-input adm-password-input"
-                formControlName="password"
-                autocomplete="current-password"
-                placeholder="Minimum 8 characters"
-                [attr.aria-invalid]="hasFieldError('credentials', 'password')"
-              />
-              <button
-                type="button"
-                class="adm-password-toggle"
-                (click)="togglePasswordVisibility()"
-                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-              >
-                {{ showPassword() ? 'Hide' : 'Show' }}
-              </button>
-            </div>
-            @if (hasFieldError('credentials', 'password')) {
-              <span class="adm-field-error">Password must be at least 8 characters.</span>
-            }
-          </div>
-
-          <button
-            type="submit"
-            class="bz-btn bz-btn-primary adm-submit-btn"
-            [disabled]="submittingCredentials()"
+      @switch (step()) {
+        @case ('credentials') {
+          <form
+            class="adm-auth-form"
+            [formGroup]="credentialsForm"
+            (ngSubmit)="submitCredentials()"
+            novalidate
           >
-            @if (submittingCredentials()) {
-              <span>Verifying Credentials...</span>
-            } @else {
-              <span>{{ mfaRequired ? 'Continue to MFA Challenge' : 'Sign In to Admin Console' }}</span>
-            }
-          </button>
-        </form>
-      } @else {
-        <form class="adm-auth-form" [formGroup]="mfaForm" (ngSubmit)="submitMfa()" novalidate>
-          <div class="adm-field">
-            <label class="bz-label" for="adm-mfa-code">6-Digit Authenticator Code (TOTP)</label>
-            <input
-              id="adm-mfa-code"
-              type="text"
-              inputmode="numeric"
-              maxlength="6"
-              autocomplete="one-time-code"
-              class="bz-input bz-mono adm-mfa-input"
-              formControlName="code"
-              placeholder="000000"
-              [attr.aria-invalid]="hasFieldError('mfa', 'code')"
-            />
-            @if (hasFieldError('mfa', 'code')) {
-              <span class="adm-field-error">Enter a valid 6-digit numeric authenticator code.</span>
-            }
-          </div>
+            <div class="adm-field">
+              <label class="bz-label" for="adm-email">Administrator Email</label>
+              <input
+                id="adm-email"
+                type="email"
+                class="bz-input"
+                formControlName="email"
+                autocomplete="username"
+                placeholder="admin@buildzync.lk"
+                [attr.aria-invalid]="hasFieldError('credentials', 'email')"
+              />
+              @if (hasFieldError('credentials', 'email')) {
+                <span class="adm-field-error">Enter a valid administrator email address.</span>
+              }
+            </div>
 
-          <div class="adm-mfa-actions">
-            <button
-              type="button"
-              class="bz-btn bz-btn-secondary"
-              [disabled]="verifyingMfa()"
-              (click)="backToCredentials()"
-            >
-              <app-bz-icon name="arrow-left" [size]="15" />
-              <span>Back</span>
-            </button>
+            <div class="adm-field">
+              <label class="bz-label" for="adm-password">Password</label>
+              <div class="adm-password-wrap">
+                <input
+                  id="adm-password"
+                  [type]="showPassword() ? 'text' : 'password'"
+                  class="bz-input adm-password-input"
+                  formControlName="password"
+                  autocomplete="current-password"
+                  placeholder="Minimum 8 characters"
+                  [attr.aria-invalid]="hasFieldError('credentials', 'password')"
+                />
+                <button
+                  type="button"
+                  class="adm-password-toggle"
+                  (click)="togglePasswordVisibility()"
+                  [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                >
+                  {{ showPassword() ? 'Hide' : 'Show' }}
+                </button>
+              </div>
+              @if (hasFieldError('credentials', 'password')) {
+                <span class="adm-field-error">Password must be at least 8 characters.</span>
+              }
+            </div>
 
             <button
               type="submit"
               class="bz-btn bz-btn-primary adm-submit-btn"
-              [disabled]="verifyingMfa()"
+              [disabled]="submittingCredentials()"
             >
-              @if (verifyingMfa()) {
-                <span>Verifying MFA...</span>
+              @if (submittingCredentials()) {
+                <span>Verifying Credentials...</span>
               } @else {
-                <span>Verify &amp; Enter Console</span>
+                <span>{{ mfaRequired ? 'Continue to MFA Challenge' : 'Sign In to Admin Console' }}</span>
               }
             </button>
-          </div>
-        </form>
+          </form>
+        }
+
+        @case ('mfa-challenge') {
+          <form class="adm-auth-form" [formGroup]="mfaForm" (ngSubmit)="submitMfa()" novalidate>
+            <div class="adm-field">
+              <label class="bz-label" for="adm-mfa-code">6-Digit Authenticator Code (TOTP)</label>
+              <input
+                id="adm-mfa-code"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="one-time-code"
+                class="bz-input bz-mono adm-mfa-input"
+                formControlName="code"
+                placeholder="000000"
+                [attr.aria-invalid]="hasFieldError('mfa', 'code')"
+              />
+              @if (hasFieldError('mfa', 'code')) {
+                <span class="adm-field-error">Enter a valid 6-digit numeric authenticator code.</span>
+              }
+            </div>
+
+            <div class="adm-mfa-actions">
+              <button
+                type="button"
+                class="bz-btn bz-btn-secondary"
+                [disabled]="verifyingMfa()"
+                (click)="backToCredentials()"
+              >
+                <app-bz-icon name="arrow-left" [size]="15" />
+                <span>Back</span>
+              </button>
+
+              <button
+                type="submit"
+                class="bz-btn bz-btn-primary adm-submit-btn"
+                [disabled]="verifyingMfa()"
+              >
+                @if (verifyingMfa()) {
+                  <span>Verifying MFA...</span>
+                } @else {
+                  <span>Verify &amp; Enter Console</span>
+                }
+              </button>
+            </div>
+          </form>
+        }
+
+        @case ('mfa-setup') {
+          @if (loadingMfaSetup()) {
+            <div class="adm-mfa-setup-loading" role="status">
+              <app-bz-icon name="key" [size]="18" />
+              <span>Generating your TOTP enrollment secret...</span>
+            </div>
+          } @else if (mfaSetupData(); as setup) {
+            <div class="adm-mfa-setup-box">
+              <div class="adm-mfa-setup-box__head">
+                <app-bz-icon name="key" [size]="15" />
+                <span>Step 1 — Add this account to your authenticator app</span>
+              </div>
+
+              <div class="adm-field">
+                <span class="bz-label">Manual Base32 Secret Key</span>
+                <div class="adm-secret-row">
+                  <code class="bz-mono adm-secret-value">{{ setup.secret }}</code>
+                  <button
+                    type="button"
+                    class="bz-btn bz-btn-secondary bz-btn-sm"
+                    (click)="copyToClipboard(setup.secret, 'secret')"
+                  >
+                    @if (copiedField() === 'secret') {
+                      <app-bz-icon name="check" [size]="13" />
+                      <span>Copied</span>
+                    } @else {
+                      <span>Copy</span>
+                    }
+                  </button>
+                </div>
+              </div>
+
+              <div class="adm-field">
+                <span class="bz-label">Provisioning URI (otpauth://)</span>
+                <div class="adm-secret-row">
+                  <code class="bz-mono adm-uri-box">{{ setup.otpauthUri }}</code>
+                  <button
+                    type="button"
+                    class="bz-btn bz-btn-secondary bz-btn-sm"
+                    (click)="copyToClipboard(setup.otpauthUri, 'uri')"
+                  >
+                    @if (copiedField() === 'uri') {
+                      <app-bz-icon name="check" [size]="13" />
+                      <span>Copied</span>
+                    } @else {
+                      <span>Copy URI</span>
+                    }
+                  </button>
+                </div>
+              </div>
+
+              <div class="adm-mfa-meta">
+                Issuer: <strong>{{ setup.issuer }}</strong> · {{ setup.algorithm }} · {{ setup.digits }} digits · {{ setup.periodSeconds }}s window
+              </div>
+            </div>
+
+            <form
+              class="adm-auth-form"
+              [formGroup]="mfaSetupForm"
+              (ngSubmit)="submitMfaSetup()"
+              novalidate
+            >
+              <div class="adm-field">
+                <label class="bz-label" for="adm-mfa-setup-code">
+                  Step 2 — Enter 6-Digit Confirmation Code
+                </label>
+                <input
+                  id="adm-mfa-setup-code"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="6"
+                  autocomplete="one-time-code"
+                  class="bz-input bz-mono adm-mfa-input"
+                  formControlName="code"
+                  placeholder="000000"
+                  [attr.aria-invalid]="hasFieldError('mfa-setup', 'code')"
+                />
+                @if (hasFieldError('mfa-setup', 'code')) {
+                  <span class="adm-field-error">Enter a valid 6-digit numeric authenticator code.</span>
+                }
+              </div>
+
+              <div class="adm-mfa-actions">
+                <button
+                  type="button"
+                  class="bz-btn bz-btn-secondary"
+                  [disabled]="confirmingMfaSetup()"
+                  (click)="backToCredentials()"
+                >
+                  <app-bz-icon name="arrow-left" [size]="15" />
+                  <span>Back</span>
+                </button>
+
+                <button
+                  type="submit"
+                  class="bz-btn bz-btn-primary adm-submit-btn"
+                  [disabled]="confirmingMfaSetup()"
+                >
+                  @if (confirmingMfaSetup()) {
+                    <span>Confirming MFA...</span>
+                  } @else {
+                    <span>Confirm &amp; Enable MFA</span>
+                  }
+                </button>
+              </div>
+            </form>
+          } @else {
+            <div class="adm-mfa-actions">
+              <button
+                type="button"
+                class="bz-btn bz-btn-secondary"
+                (click)="backToCredentials()"
+              >
+                <app-bz-icon name="arrow-left" [size]="15" />
+                <span>Back</span>
+              </button>
+
+              <button
+                type="button"
+                class="bz-btn bz-btn-primary adm-submit-btn"
+                (click)="retryMfaSetup()"
+              >
+                <app-bz-icon name="refresh" [size]="15" />
+                <span>Retry MFA Setup</span>
+              </button>
+            </div>
+          }
+        }
       }
 
       <div class="ap-privacy-banner">
