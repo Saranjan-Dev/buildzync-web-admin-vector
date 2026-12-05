@@ -171,6 +171,39 @@ export class StubAdminAuthService extends AdminAuthService {
     return this._session().accessToken;
   }
 
+  override getRefreshToken(): string | null {
+    return null;
+  }
+
+  override refreshSession(): Observable<AdminAuthSessionResponse> {
+    const current = this._session();
+    if (!current.isAuthenticated || !current.principal || !current.expiresAt) {
+      return this.failWith({
+        status: 401,
+        code: 'REFRESH_UNAVAILABLE',
+        message: 'No active stub session to refresh.',
+      });
+    }
+    return of({
+      accessToken: current.accessToken,
+      expiresAt: current.expiresAt,
+      mfaVerified: current.mfaVerified,
+      principal: current.principal,
+    });
+  }
+
+  override loadCurrentAdmin(): Observable<AdminPrincipal> {
+    const principal = this._session().principal;
+    if (!principal) {
+      return this.failWith({
+        status: 401,
+        code: 'UNAUTHORIZED',
+        message: 'Not signed in.',
+      });
+    }
+    return of(principal);
+  }
+
   override hasRole(role: SystemRole): boolean {
     return this._session().principal?.role === role;
   }

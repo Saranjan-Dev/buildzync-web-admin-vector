@@ -1,93 +1,68 @@
 /**
- * Registered BuildZync API v2.4 endpoint paths for Platform Admin governance.
- * Paths marked with GAP-ADM-* indicate contract/DTO items awaiting backend freeze
- * in `Admin_API_Gap_Register.csv`.
+ * Live .NET 10 Web API (`BuildZync.Api`) endpoint paths relative to `environment.apiBaseUrl`
+ * (`http://localhost:5204/api/v1`).
  */
 export const ADMIN_API_ENDPOINTS = {
   auth: {
-    signIn: '/v1/auth/sign-in', // GAP-ADM-12: Admin credential staged-session DTO
-    mfaVerify: '/v1/auth/mfa/verify',
-    signOut: '/v1/auth/sign-out',
+    login: '/auth/login',
+    refresh: '/auth/refresh',
+    logout: '/auth/logout',
+    me: '/auth/me',
   },
-  dashboard: '/v1/admin/dashboard', // GAP-ADM-01: 30d/90d/all period query enum
+  dashboard: '/admin/dashboard',
+  verifications: {
+    list: '/admin/verifications',
+    detail: (verificationId: string) =>
+      `/admin/verifications/${encodeURIComponent(verificationId)}`,
+    approve: (verificationId: string) =>
+      `/admin/verifications/${encodeURIComponent(verificationId)}/approve`,
+    reject: (verificationId: string) =>
+      `/admin/verifications/${encodeURIComponent(verificationId)}/reject`,
+    suspendCompany: (companyId: string) =>
+      `/admin/companies/${encodeURIComponent(companyId)}/suspend`,
+  },
   users: {
-    list: '/v1/admin/users', // GAP-ADM-02: auditable export endpoint TBD
-    detail: (userId: string) => `/v1/admin/users/${encodeURIComponent(userId)}`,
-    restrict: (userId: string) => `/v1/admin/users/${encodeURIComponent(userId)}/restrict`,
-    reactivate: (userId: string) => `/v1/admin/users/${encodeURIComponent(userId)}/reactivate`,
+    list: '/admin/users',
+    detail: (userId: string) => `/admin/users/${encodeURIComponent(userId)}`,
+    suspend: (userId: string) => `/admin/users/${encodeURIComponent(userId)}/suspend`,
+    reinstate: (userId: string) => `/admin/users/${encodeURIComponent(userId)}/reinstate`,
   },
   organisations: {
-    list: '/v1/admin/organisations',
-    detail: (organisationId: string) =>
-      `/v1/admin/organisations/${encodeURIComponent(organisationId)}`,
+    list: '/admin/organisations',
+    reinstate: (orgId: string) => `/admin/organisations/${encodeURIComponent(orgId)}/reinstate`,
   },
   projects: {
-    list: '/v1/admin/projects', // GAP-ADM-03: district + privacy-safe search contract
-    detail: (projectId: string) => `/v1/admin/projects/${encodeURIComponent(projectId)}`, // GAP-ADM-13: metadata-only projection
-  },
-  verification: {
-    list: '/v1/admin/verification-submissions',
-    detail: (submissionId: string) =>
-      `/v1/admin/verification-submissions/${encodeURIComponent(submissionId)}`, // GAP-ADM-04/06
-    decision: (submissionId: string) =>
-      `/v1/admin/verification-submissions/${encodeURIComponent(submissionId)}/decision`, // GAP-ADM-05/06
-  },
-  announcements: {
-    list: '/v1/admin/announcements',
-    create: '/v1/admin/announcements',
-    update: (announcementId: string) =>
-      `/v1/admin/announcements/${encodeURIComponent(announcementId)}`,
-    publish: (announcementId: string) =>
-      `/v1/admin/announcements/${encodeURIComponent(announcementId)}/publish`,
-    delivery: (announcementId: string) =>
-      `/v1/admin/announcements/${encodeURIComponent(announcementId)}/delivery`, // GAP-ADM-07: retry command TBD
-  },
-  auditLogs: {
-    list: '/v1/admin/audit-logs', // GAP-ADM-08: auditable export endpoint TBD
-    detail: (auditEventId: string) =>
-      `/v1/admin/audit-logs/${encodeURIComponent(auditEventId)}`,
-  },
-  notificationTemplates: {
-    list: '/v1/admin/notification-templates', // GAP-ADM-09: create endpoint TBD
-    update: (templateId: string) =>
-      `/v1/admin/notification-templates/${encodeURIComponent(templateId)}`,
-    publish: (templateId: string) =>
-      `/v1/admin/notification-templates/${encodeURIComponent(templateId)}/publish`,
-  },
-  policies: {
-    list: '/v1/admin/policies', // GAP-ADM-11: draft vs publish semantics
-    createOrPublish: '/v1/admin/policies',
-  },
-  settings: {
-    list: '/v1/admin/settings', // GAP-ADM-10: service categories CRUD/toggle TBD
-    update: (settingKey: string) => `/v1/admin/settings/${encodeURIComponent(settingKey)}`,
-    serviceCategoryToggle: (categoryId: string) =>
-      `/v1/admin/settings/service-categories/${encodeURIComponent(categoryId)}/status`,
+    list: '/admin/projects',
+    detail: (projectId: string) => `/admin/projects/${encodeURIComponent(projectId)}`,
   },
   disputes: {
-    list: '/v1/admin/disputes',
-    detail: (disputeId: string) => `/v1/admin/disputes/${encodeURIComponent(disputeId)}`,
-    ruling: (disputeId: string) => `/v1/admin/disputes/${encodeURIComponent(disputeId)}/ruling`,
-    status: (disputeId: string) => `/v1/admin/disputes/${encodeURIComponent(disputeId)}/status`,
+    list: '/admin/disputes',
+    detail: (disputeId: string) => `/admin/disputes/${encodeURIComponent(disputeId)}`,
+    resolve: (disputeId: string) => `/admin/disputes/${encodeURIComponent(disputeId)}/resolve`,
   },
-  aiGovernance: {
-    snapshot: '/v1/admin/ai-governance/overview',
-    toggleFeature: (featureCode: string) =>
-      `/v1/admin/ai-governance/features/${encodeURIComponent(featureCode)}/toggle`,
-    killSwitch: '/v1/admin/ai-governance/kill-switch',
-    reindex: (collectionId: string) =>
-      `/v1/admin/ai-governance/rag-indexes/${encodeURIComponent(collectionId)}/reindex`,
+  ai: {
+    ragHealth: '/admin/ai/rag-health',
+    vaults: '/admin/ai/vaults',
+    usageMetrics: '/admin/ai/usage-metrics',
+    usageLogs: '/admin/ai/usage-logs',
+    featureToggles: '/admin/ai/feature-toggles',
+    updateFeatureToggle: (featureKey: string) =>
+      `/admin/ai/feature-toggles/${encodeURIComponent(featureKey)}`,
+    killSwitch: '/admin/ai/kill-switch',
+  },
+  auditLogs: {
+    list: '/admin/audit-logs',
+    detail: (auditEventId: string) =>
+      `/admin/audit-logs/${encodeURIComponent(auditEventId)}`,
+  },
+  settings: {
+    list: '/admin/settings',
+    update: (settingKey: string) => `/admin/settings/${encodeURIComponent(settingKey)}`,
   },
   notifications: {
-    inbox: '/v1/admin/notifications/inbox',
+    list: '/notifications',
     markRead: (notificationId: string) =>
-      `/v1/admin/notifications/inbox/${encodeURIComponent(notificationId)}/read`,
-    retryDelivery: (recordId: string) =>
-      `/v1/admin/announcements/delivery/${encodeURIComponent(recordId)}/retry`,
-  },
-  profile: {
-    update: '/v1/admin/profile',
-    sessions: '/v1/admin/sessions',
-    revokeOtherSessions: '/v1/admin/sessions/revoke-others',
+      `/notifications/${encodeURIComponent(notificationId)}/read`,
+    markAllRead: '/notifications/read-all',
   },
 } as const;

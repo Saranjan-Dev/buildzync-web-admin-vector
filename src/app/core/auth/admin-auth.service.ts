@@ -26,11 +26,14 @@ export abstract class AdminAuthService {
 
   abstract signIn(request: AdminSignInRequest): Observable<AdminSignInChallengeResponse>;
   abstract verifyMfa(request: AdminMfaVerifyRequest): Observable<AdminAuthSessionResponse>;
+  abstract refreshSession(): Observable<AdminAuthSessionResponse>;
+  abstract loadCurrentAdmin(): Observable<AdminPrincipal>;
   abstract signOut(): Observable<void>;
 
   abstract setSession(response: AdminAuthSessionResponse): void;
   abstract clearSession(): void;
   abstract getAccessToken(): string | null;
+  abstract getRefreshToken(): string | null;
   abstract hasRole(role: SystemRole): boolean;
   abstract isSessionExpired(): boolean;
   abstract setPendingVerificationsCount(count: number): void;

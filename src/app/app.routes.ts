@@ -5,6 +5,8 @@ import { AdminShellComponent } from './layouts/admin-shell/admin-shell.component
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'admin/dashboard' },
 
+  { path: 'login', pathMatch: 'full', redirectTo: 'admin/auth' },
+
   {
     path: 'admin/auth',
     title: 'Sign In | BuildZync Platform Admin',

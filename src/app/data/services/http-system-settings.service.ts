@@ -1,10 +1,19 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map, switchMap, throwError } from 'rxjs';
+import { AdminAuthService } from '../../core/auth/admin-auth.service';
 import { ADMIN_API_ENDPOINTS } from '../../core/config/admin-api-endpoints';
 import { ApiService } from '../../core/http/api.service';
 import { SystemSettingsService } from '../../core/services/system-settings.service';
 import {
+  BackendCurrentUserResponse,
+  BackendSystemSettingResponse,
+  mapSystemSettingItem,
+  mapSystemSettingsBundle,
+  toValidValueJson,
+} from '../mappers/backend-dto.mappers';
+import {
   AdminProfileUpdateRequest,
+  ApiErrorEnvelope,
   NotificationTemplate,
   PlatformSettingItem,
   PolicyDocument,
@@ -13,14 +22,20 @@ import {
 } from '../models';
 
 /**
- * Production HTTP implementation of SystemSettingsService wired to .NET Admin endpoints.
+ * Live HTTP implementation of SystemSettingsService wired to .NET 10 Admin endpoints:
+ * - GET /api/v1/admin/settings
+ * - PATCH /api/v1/admin/settings/{settingKey}
+ * - PATCH /api/v1/auth/me (admin profile update)
  */
 @Injectable()
 export class HttpSystemSettingsService extends SystemSettingsService {
   private readonly api = inject(ApiService);
+  private readonly authService = inject(AdminAuthService);
 
   override getSettingsBundle(): Observable<SystemSettingsBundle> {
-    return this.api.get<SystemSettingsBundle>(ADMIN_API_ENDPOINTS.settings.list);
+    return this.api
+      .get<BackendSystemSettingResponse[]>(ADMIN_API_ENDPOINTS.settings.list)
+      .pipe(map((settings) => mapSystemSettingsBundle(settings, this.authService.currentAdmin())));
   }
 
   override updatePlatformSetting(
@@ -28,63 +43,68 @@ export class HttpSystemSettingsService extends SystemSettingsService {
     value: string,
     expectedVersion: number,
   ): Observable<PlatformSettingItem> {
-    return this.api.patch<PlatformSettingItem, { value: string; expectedVersion: number }>(
-      ADMIN_API_ENDPOINTS.settings.update(settingKey),
-      { value, expectedVersion },
-    );
+    return this.api
+      .patch<
+        BackendSystemSettingResponse,
+        { valueJson: string; expectedRowVersion?: number }
+      >(ADMIN_API_ENDPOINTS.settings.update(settingKey), {
+        valueJson: toValidValueJson(value),
+        expectedRowVersion: expectedVersion > 0 ? expectedVersion : undefined,
+      })
+      .pipe(map(mapSystemSettingItem));
   }
 
   override saveNotificationTemplate(
-    template: Partial<NotificationTemplate> & { id?: string },
+    _template: Partial<NotificationTemplate> & { id?: string },
   ): Observable<NotificationTemplate> {
-    if (template.id) {
-      return this.api.patch<NotificationTemplate, Partial<NotificationTemplate>>(
-        ADMIN_API_ENDPOINTS.notificationTemplates.update(template.id),
-        template,
-      );
-    }
-    return this.api.post<NotificationTemplate, Partial<NotificationTemplate>>(
-      ADMIN_API_ENDPOINTS.notificationTemplates.list,
-      template,
-    );
+    return this.unsupportedFeature('Notification template CRUD');
   }
 
-  override publishNotificationTemplate(templateId: string): Observable<NotificationTemplate> {
-    return this.api.post<NotificationTemplate, Record<string, never>>(
-      ADMIN_API_ENDPOINTS.notificationTemplates.publish(templateId),
-      {},
-    );
+  override publishNotificationTemplate(_templateId: string): Observable<NotificationTemplate> {
+    return this.unsupportedFeature('Notification template publishing');
   }
 
   override savePolicyDocument(
-    policy: Partial<PolicyDocument> & { id?: string },
+    _policy: Partial<PolicyDocument> & { id?: string },
   ): Observable<PolicyDocument> {
-    return this.api.post<PolicyDocument, Partial<PolicyDocument>>(
-      ADMIN_API_ENDPOINTS.policies.createOrPublish,
-      policy,
-    );
+    return this.unsupportedFeature('Policy document management');
   }
 
-  override toggleServiceCategory(categoryId: string): Observable<ServiceCategory> {
-    return this.api.post<ServiceCategory, Record<string, never>>(
-      ADMIN_API_ENDPOINTS.settings.serviceCategoryToggle(categoryId),
-      {},
-    );
+  override toggleServiceCategory(_categoryId: string): Observable<ServiceCategory> {
+    return this.unsupportedFeature('Service category toggling');
   }
 
   override updateAdminProfile(
     request: AdminProfileUpdateRequest,
   ): Observable<AdminProfileUpdateRequest> {
-    return this.api.patch<AdminProfileUpdateRequest, AdminProfileUpdateRequest>(
-      ADMIN_API_ENDPOINTS.profile.update,
-      request,
-    );
+    return this.api
+      .patch<BackendCurrentUserResponse, { fullName?: string; phone?: string }>(
+        ADMIN_API_ENDPOINTS.auth.me,
+        {
+          fullName: request.fullName,
+          phone: request.phone || undefined,
+        },
+      )
+      .pipe(
+        switchMap(() => this.authService.loadCurrentAdmin()),
+        map((principal) => ({
+          fullName: principal.fullName,
+          email: principal.email,
+          phone: principal.phone,
+        })),
+      );
   }
 
   override revokeOtherSessions(): Observable<{ revokedCount: number; newTokenVersion: number }> {
-    return this.api.post<{ revokedCount: number; newTokenVersion: number }, Record<string, never>>(
-      ADMIN_API_ENDPOINTS.profile.revokeOtherSessions,
-      {},
-    );
+    return this.unsupportedFeature('Secondary session revocation');
+  }
+
+  private unsupportedFeature<T>(featureName: string): Observable<T> {
+    const err: ApiErrorEnvelope = {
+      status: 501,
+      code: 'ENDPOINT_NOT_EXPOSED',
+      message: `${featureName} is not exposed on the current BuildZync.Api governance surface.`,
+    };
+    return throwError(() => err);
   }
 }

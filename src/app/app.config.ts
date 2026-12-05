@@ -13,32 +13,32 @@ import { NotificationGovernanceService } from './core/services/notification-gove
 import { ProjectGovernanceService } from './core/services/project-governance.service';
 import { SystemSettingsService } from './core/services/system-settings.service';
 import { UserGovernanceService } from './core/services/user-governance.service';
-import { StubAdminAuthService } from './data/services/stub-admin-auth.service';
-import { StubAdminDashboardService } from './data/services/stub-admin-dashboard.service';
-import { StubAiGovernanceService } from './data/services/stub-ai-governance.service';
-import { StubAuditLogService } from './data/services/stub-audit-log.service';
-import { StubContractorVerificationService } from './data/services/stub-contractor-verification.service';
-import { StubDisputeService } from './data/services/stub-dispute.service';
-import { StubNotificationGovernanceService } from './data/services/stub-notification-governance.service';
-import { StubProjectGovernanceService } from './data/services/stub-project-governance.service';
-import { StubSystemSettingsService } from './data/services/stub-system-settings.service';
-import { StubUserGovernanceService } from './data/services/stub-user-governance.service';
+import { HttpAdminAuthService } from './data/services/http-admin-auth.service';
+import { HttpAdminDashboardService } from './data/services/http-admin-dashboard.service';
+import { HttpAiGovernanceService } from './data/services/http-ai-governance.service';
+import { HttpAuditLogService } from './data/services/http-audit-log.service';
+import { HttpContractorVerificationService } from './data/services/http-contractor-verification.service';
+import { HttpDisputeService } from './data/services/http-dispute.service';
+import { HttpNotificationGovernanceService } from './data/services/http-notification-governance.service';
+import { HttpProjectGovernanceService } from './data/services/http-project-governance.service';
+import { HttpSystemSettingsService } from './data/services/http-system-settings.service';
+import { HttpUserGovernanceService } from './data/services/http-user-governance.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([adminAuthInterceptor])),
-    // Swappable service bindings: replace Stub* with Http* classes for .NET JWT backend
-    { provide: AdminAuthService, useClass: StubAdminAuthService },
-    { provide: AdminDashboardService, useClass: StubAdminDashboardService },
-    { provide: ContractorVerificationService, useClass: StubContractorVerificationService },
-    { provide: UserGovernanceService, useClass: StubUserGovernanceService },
-    { provide: ProjectGovernanceService, useClass: StubProjectGovernanceService },
-    { provide: DisputeService, useClass: StubDisputeService },
-    { provide: AiGovernanceService, useClass: StubAiGovernanceService },
-    { provide: AuditLogService, useClass: StubAuditLogService },
-    { provide: SystemSettingsService, useClass: StubSystemSettingsService },
-    { provide: NotificationGovernanceService, useClass: StubNotificationGovernanceService },
+    // Live .NET 10 Web API service bindings
+    { provide: AdminAuthService, useClass: HttpAdminAuthService },
+    { provide: AdminDashboardService, useClass: HttpAdminDashboardService },
+    { provide: ContractorVerificationService, useClass: HttpContractorVerificationService },
+    { provide: UserGovernanceService, useClass: HttpUserGovernanceService },
+    { provide: ProjectGovernanceService, useClass: HttpProjectGovernanceService },
+    { provide: DisputeService, useClass: HttpDisputeService },
+    { provide: AiGovernanceService, useClass: HttpAiGovernanceService },
+    { provide: AuditLogService, useClass: HttpAuditLogService },
+    { provide: SystemSettingsService, useClass: HttpSystemSettingsService },
+    { provide: NotificationGovernanceService, useClass: HttpNotificationGovernanceService },
   ],
 };

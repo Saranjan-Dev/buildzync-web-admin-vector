@@ -31,6 +31,7 @@ export class AdminLoginComponent {
   private readonly authService = inject(AdminAuthService);
   private readonly toast = inject(ToastService);
 
+  protected readonly mfaRequired = environment.mfaRequired;
   protected readonly showPassword = signal<boolean>(false);
   protected readonly submittingCredentials = signal<boolean>(false);
   protected readonly verifyingMfa = signal<boolean>(false);
@@ -113,6 +114,12 @@ export class AdminLoginComponent {
       .subscribe({
         next: (challenge) => {
           this.stagedEmail.set(email.trim());
+          if (!challenge.mfaRequired) {
+            const adminName = this.authService.currentAdmin()?.fullName ?? 'Platform Admin';
+            this.toast.success('Signed In', `Welcome back, ${adminName} (PlatformAdmin).`);
+            void this.router.navigateByUrl(this.returnUrl);
+            return;
+          }
           this.mfaChallenge.set(challenge);
           this.mfaForm.reset({ code: '' });
         },

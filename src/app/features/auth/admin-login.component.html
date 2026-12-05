@@ -108,7 +108,7 @@
             @if (submittingCredentials()) {
               <span>Verifying Credentials...</span>
             } @else {
-              <span>Continue to MFA Challenge</span>
+              <span>{{ mfaRequired ? 'Continue to MFA Challenge' : 'Sign In to Admin Console' }}</span>
             }
           </button>
         </form>
