@@ -1,0 +1,112 @@
+.ap-table-card {
+  overflow: hidden;
+}
+
+.ap-table-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--bz-border);
+}
+
+.ap-table-card__subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--bz-text-muted);
+}
+
+.ap-table-card__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ap-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+
+  th {
+    padding: 11px 16px;
+    background-color: var(--bz-surface-2);
+    border-bottom: 1px solid var(--bz-border);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--bz-text-secondary);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--bz-border);
+    font-size: 13px;
+    color: var(--bz-text);
+    vertical-align: middle;
+  }
+
+  tbody tr:hover {
+    background-color: var(--bz-surface-muted);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.ap-table-card__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.ap-skeleton-row {
+  height: 36px;
+  border-radius: var(--bz-radius-sm);
+  background: linear-gradient(90deg, var(--bz-surface-2) 25%, #e8eef5 50%, var(--bz-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: ap-shimmer 1.4s infinite linear;
+}
+
+@keyframes ap-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.ap-table-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--bz-border);
+  background-color: var(--bz-surface-muted);
+}
+
+.ap-table-card__range,
+.ap-table-card__page-indicator {
+  font-size: 12px;
+  color: var(--bz-text-muted);
+}
+
+.ap-table-card__pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}

@@ -1,0 +1,322 @@
+@use './styles/tokens';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: var(--bz-font);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bz-text);
+  background-color: var(--bz-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bz-orange);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Shared Admin Portal Surface & Typography Primitives (ADM-SCR-001..009)
+   ========================================================================== */
+
+.ap-card {
+  background: var(--bz-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--bz-border);
+  border-radius: var(--bz-radius-lg);
+  box-shadow: var(--bz-shadow-sm);
+}
+
+.ap-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.ap-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--bz-text-muted);
+  margin-bottom: var(--space-1);
+}
+
+.ap-page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--bz-navy);
+}
+
+.ap-page-subtitle {
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--bz-text-secondary);
+}
+
+.ap-section-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--bz-navy);
+}
+
+.ap-privacy-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--bz-radius-md);
+  background: var(--bz-blue-soft);
+  border: 1px solid var(--bz-blue-border);
+  color: var(--bz-navy);
+  font-size: 12.5px;
+}
+
+.bz-mono {
+  font-family: var(--bz-font-mono);
+}
+
+/* ==========================================================================
+   Buttons & Form Controls
+   ========================================================================== */
+
+.bz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: var(--bz-radius-md);
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms var(--bz-ease), border-color 150ms var(--bz-ease),
+    color 150ms var(--bz-ease), box-shadow 150ms var(--bz-ease);
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.bz-btn-sm {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: var(--bz-radius-sm);
+}
+
+.bz-btn-primary {
+  background-color: var(--bz-orange);
+  color: #FFFFFF;
+
+  &:hover:not(:disabled) {
+    background-color: var(--bz-orange-hover);
+    box-shadow: var(--bz-shadow-glow);
+  }
+}
+
+.bz-btn-secondary {
+  background-color: var(--bz-surface);
+  border-color: var(--bz-border);
+  color: var(--bz-text);
+
+  &:hover:not(:disabled) {
+    background-color: var(--bz-surface-muted);
+    border-color: var(--bz-border-strong);
+  }
+}
+
+.bz-btn-success {
+  background-color: var(--bz-emerald);
+  color: #FFFFFF;
+
+  &:hover:not(:disabled) {
+    background-color: var(--bz-success);
+  }
+}
+
+.bz-btn-danger {
+  background-color: var(--bz-danger-soft);
+  border-color: var(--bz-danger-border);
+  color: var(--bz-danger);
+
+  &:hover:not(:disabled) {
+    background-color: var(--bz-red);
+    border-color: var(--bz-red);
+    color: #FFFFFF;
+  }
+}
+
+.bz-btn-ghost {
+  background-color: transparent;
+  color: var(--bz-text-secondary);
+
+  &:hover:not(:disabled) {
+    background-color: var(--bz-surface-2);
+    color: var(--bz-text);
+  }
+}
+
+.bz-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bz-slate-700);
+}
+
+.bz-input,
+.bz-select,
+.bz-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--bz-radius-md);
+  border: 1px solid var(--bz-border);
+  background-color: var(--bz-surface);
+  color: var(--bz-text);
+  font-size: 13px;
+  transition: border-color 150ms var(--bz-ease), box-shadow 150ms var(--bz-ease);
+
+  &::placeholder {
+    color: var(--bz-slate-400);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--bz-orange);
+    box-shadow: 0 0 0 3px var(--bz-orange-soft);
+  }
+}
+
+/* ==========================================================================
+   Reusable Status Badges & Avatars
+   ========================================================================== */
+
+.ap-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--bz-radius-pill);
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+
+  &__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
+
+  &--green {
+    background-color: var(--bz-success-soft);
+    border-color: var(--bz-success-border);
+    color: var(--bz-success);
+  }
+
+  &--amber {
+    background-color: var(--bz-warning-soft);
+    border-color: var(--bz-warning-border);
+    color: var(--bz-warning);
+  }
+
+  &--red {
+    background-color: var(--bz-danger-soft);
+    border-color: var(--bz-danger-border);
+    color: var(--bz-danger);
+  }
+
+  &--blue {
+    background-color: var(--bz-blue-soft);
+    border-color: var(--bz-blue-border);
+    color: var(--bz-blue-dark);
+  }
+
+  &--purple {
+    background-color: var(--bz-purple-soft);
+    border-color: var(--bz-purple-border);
+    color: var(--bz-purple-dark);
+  }
+
+  &--slate {
+    background-color: var(--bz-slate-soft);
+    border-color: var(--bz-slate-border);
+    color: var(--bz-slate);
+  }
+}
+
+.ap-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--bz-radius-md);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+
+  &--blue {
+    background-color: var(--bz-blue-soft);
+    color: var(--bz-blue-dark);
+  }
+
+  &--red {
+    background-color: var(--bz-danger-soft);
+    color: var(--bz-danger);
+  }
+
+  &--green {
+    background-color: var(--bz-success-soft);
+    color: var(--bz-success);
+  }
+
+  &--purple {
+    background-color: var(--bz-purple-soft);
+    color: var(--bz-purple-dark);
+  }
+
+  &--orange {
+    background-color: var(--bz-orange-soft);
+    color: var(--bz-orange-hover);
+  }
+}

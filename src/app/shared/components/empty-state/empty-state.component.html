@@ -1,0 +1,14 @@
+<div class="ap-empty">
+  <div class="ap-empty__icon" aria-hidden="true">
+    <app-bz-icon [name]="icon()" [size]="24" />
+  </div>
+  <h3 class="ap-empty__title">{{ title() }}</h3>
+  @if (description()) {
+    <p class="ap-empty__description">{{ description() }}</p>
+  }
+  @if (actionLabel()) {
+    <button type="button" class="bz-btn bz-btn-primary bz-btn-sm" (click)="action.emit()">
+      {{ actionLabel() }}
+    </button>
+  }
+</div>

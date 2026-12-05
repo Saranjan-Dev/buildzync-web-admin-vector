@@ -1,0 +1,154 @@
+<div class="adm-shell">
+  @if (mobileOpen()) {
+    <div class="adm-backdrop" aria-hidden="true" (click)="closeMobileDrawer()"></div>
+  }
+
+  <aside class="adm-sidebar" [class.is-open]="mobileOpen()" aria-label="Platform Admin Navigation">
+    <div class="adm-brand">
+      <div class="adm-brand__mark" aria-hidden="true">BZ</div>
+      <div class="adm-brand__text">
+        <span class="adm-brand__title">BuildZync</span>
+        <span class="adm-brand__subtitle">PLATFORM ADMINISTRATION</span>
+      </div>
+      <button
+        type="button"
+        class="adm-sidebar__close"
+        aria-label="Close navigation drawer"
+        (click)="closeMobileDrawer()"
+      >
+        <app-bz-icon name="x" [size]="18" />
+      </button>
+    </div>
+
+    <nav class="adm-nav">
+      @for (item of navItems; track item.route) {
+        <a
+          class="adm-nav__link"
+          [routerLink]="item.route"
+          routerLinkActive="is-active"
+          (click)="closeMobileDrawer()"
+        >
+          <app-bz-icon [name]="item.icon" [size]="18" />
+          <span class="adm-nav__label">{{ item.label }}</span>
+
+          @if (item.badgeType === 'verificationCount' && pendingVerifications() > 0) {
+            <span class="adm-nav__badge" [attr.aria-label]="pendingVerifications() + ' pending'">
+              {{ pendingVerifications() }}
+            </span>
+          }
+
+          @if (item.badgeType === 'unreadDot' && hasUnreadNotifications()) {
+            <span class="adm-nav__dot" aria-label="Unread notifications"></span>
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="adm-sidebar__footer">
+      <svg
+        class="adm-skyline"
+        viewBox="0 0 248 64"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          d="M0 64V44H18V24H36V44H48V14H72V44H86V28H108V44H124V8H150V44H166V20H192V44H208V32H230V44H248V64H0Z"
+          fill="rgba(255,255,255,0.04)"
+        />
+        <path
+          d="M12 64V36H28V64H12ZM54 64V22H68V64H54ZM130 64V16H144V64H130ZM174 64V26H188V64H174Z"
+          fill="rgba(0,168,255,0.08)"
+        />
+      </svg>
+
+      <button type="button" class="adm-signout-btn" (click)="openSignOutModal()">
+        <app-bz-icon name="logout" [size]="16" />
+        <span>Sign Out</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="adm-workspace">
+    <header class="adm-topbar">
+      <div class="adm-topbar__left">
+        <button
+          type="button"
+          class="adm-menu-btn"
+          aria-label="Open navigation menu"
+          (click)="toggleMobileDrawer()"
+        >
+          <app-bz-icon name="menu" [size]="20" />
+        </button>
+
+        <div class="adm-topbar__crumb" aria-label="Breadcrumb">
+          <span class="adm-topbar__root">Platform Admin</span>
+          <app-bz-icon name="chevron-right" [size]="14" />
+          <span class="adm-topbar__current">{{ activeBreadcrumb() }}</span>
+        </div>
+      </div>
+
+      <div class="adm-topbar__right">
+        <span class="adm-mfa-pill">
+          <app-bz-icon name="lock" [size]="13" />
+          <span>MFA Governance</span>
+        </span>
+
+        <div class="adm-profile-menu">
+          <button
+            type="button"
+            class="adm-profile-trigger"
+            [attr.aria-expanded]="userMenuOpen()"
+            aria-haspopup="menu"
+            (click)="toggleUserMenu()"
+          >
+            <span class="ap-avatar ap-avatar--orange">{{ adminInitials() }}</span>
+            <span class="adm-profile-meta">
+              <span class="adm-profile-name">{{ adminDisplayName() }}</span>
+              <span class="adm-profile-role">{{ adminDisplayEmail() }}</span>
+            </span>
+            <app-bz-icon name="chevron-down" [size]="15" />
+          </button>
+
+          @if (userMenuOpen()) {
+            <div class="adm-profile-dropdown" role="menu">
+              <a
+                class="adm-profile-dropdown__item"
+                routerLink="/admin/settings"
+                role="menuitem"
+                (click)="userMenuOpen.set(false)"
+              >
+                <app-bz-icon name="settings" [size]="15" />
+                <span>Settings & Sessions</span>
+              </a>
+              <button
+                type="button"
+                class="adm-profile-dropdown__item adm-profile-dropdown__item--danger"
+                role="menuitem"
+                (click)="openSignOutModal()"
+              >
+                <app-bz-icon name="logout" [size]="15" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main class="adm-main">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<app-confirm-modal
+  [open]="signOutModalOpen()"
+  title="Confirm Sign Out"
+  message="Are you sure you want to terminate your administrative console session? Active MFA verification will be cleared."
+  confirmLabel="Sign Out"
+  cancelLabel="Cancel"
+  variant="danger"
+  (confirmed)="confirmSignOut()"
+  (cancelled)="cancelSignOut()"
+/>

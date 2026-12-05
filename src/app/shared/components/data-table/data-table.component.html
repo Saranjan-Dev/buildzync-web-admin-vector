@@ -1,0 +1,70 @@
+<section class="ap-card ap-table-card">
+  @if (title() || subtitle()) {
+    <header class="ap-table-card__header">
+      <div>
+        @if (title()) {
+          <h2 class="ap-section-title">{{ title() }}</h2>
+        }
+        @if (subtitle()) {
+          <p class="ap-table-card__subtitle">{{ subtitle() }}</p>
+        }
+      </div>
+      <div class="ap-table-card__toolbar">
+        <ng-content select="[table-toolbar]" />
+      </div>
+    </header>
+  }
+
+  @if (loading()) {
+    <div class="ap-table-card__loading" aria-busy="true" aria-label="Loading records">
+      <div class="ap-skeleton-row"></div>
+      <div class="ap-skeleton-row"></div>
+      <div class="ap-skeleton-row"></div>
+      <div class="ap-skeleton-row"></div>
+    </div>
+  } @else if (isEmpty()) {
+    <app-empty-state
+      [icon]="emptyIcon()"
+      [title]="emptyTitle()"
+      [description]="emptyDescription()"
+    />
+  } @else {
+    <div class="ap-table-scroll">
+      <table class="ap-table">
+        <thead>
+          <ng-content select="[table-head]" />
+        </thead>
+        <tbody>
+          <ng-content select="[table-body]" />
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (!loading() && totalCount() > pageSize()) {
+    <footer class="ap-table-card__footer">
+      <span class="ap-table-card__range">{{ rangeLabel() }}</span>
+      <div class="ap-table-card__pager">
+        <button
+          type="button"
+          class="bz-btn bz-btn-secondary bz-btn-sm"
+          [disabled]="page() <= 1"
+          (click)="goToPage(page() - 1)"
+        >
+          Previous
+        </button>
+        <span class="ap-table-card__page-indicator">
+          Page {{ page() }} of {{ totalPages() }}
+        </span>
+        <button
+          type="button"
+          class="bz-btn bz-btn-secondary bz-btn-sm"
+          [disabled]="page() >= totalPages()"
+          (click)="goToPage(page() + 1)"
+        >
+          Next
+        </button>
+      </div>
+    </footer>
+  }
+</section>

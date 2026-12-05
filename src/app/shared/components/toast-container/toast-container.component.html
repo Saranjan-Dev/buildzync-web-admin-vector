@@ -1,0 +1,23 @@
+<aside class="bz-toast-stack" aria-live="polite" aria-label="Notifications">
+  @for (toast of toastService.toasts(); track toast.id) {
+    <div class="bz-toast" [class]="'bz-toast bz-toast--' + toast.type" role="status">
+      <div class="bz-toast__icon" aria-hidden="true">
+        <app-bz-icon [name]="iconFor(toast.type)" [size]="18" />
+      </div>
+      <div class="bz-toast__content">
+        <p class="bz-toast__title">{{ toast.title }}</p>
+        @if (toast.message) {
+          <p class="bz-toast__message">{{ toast.message }}</p>
+        }
+      </div>
+      <button
+        type="button"
+        class="bz-toast__close"
+        aria-label="Dismiss notification"
+        (click)="toastService.dismiss(toast.id)"
+      >
+        <app-bz-icon name="x" [size]="14" />
+      </button>
+    </div>
+  }
+</aside>

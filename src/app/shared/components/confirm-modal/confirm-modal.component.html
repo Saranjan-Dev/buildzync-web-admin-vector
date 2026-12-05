@@ -1,0 +1,61 @@
+@if (open()) {
+  <div
+    class="ap-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="title()"
+    (click)="onBackdropClick()"
+  >
+    <div class="ap-modal" (click)="$event.stopPropagation()">
+      <header class="ap-modal__header">
+        <div class="ap-modal__title-wrap">
+          @if (variant() === 'danger' || variant() === 'warning') {
+            <span class="ap-modal__icon" [class.ap-modal__icon--danger]="variant() === 'danger'">
+              <app-bz-icon name="alert-triangle" [size]="18" />
+            </span>
+          }
+          <h2 class="ap-modal__title">{{ title() }}</h2>
+        </div>
+        <button
+          type="button"
+          class="bz-btn bz-btn-ghost bz-btn-sm"
+          aria-label="Close modal"
+          [disabled]="loading()"
+          (click)="cancelled.emit()"
+        >
+          <app-bz-icon name="x" [size]="16" />
+        </button>
+      </header>
+
+      <div class="ap-modal__body">
+        @if (message()) {
+          <p class="ap-modal__message">{{ message() }}</p>
+        }
+        <ng-content />
+      </div>
+
+      <footer class="ap-modal__footer">
+        <button
+          type="button"
+          class="bz-btn bz-btn-secondary"
+          [disabled]="loading()"
+          (click)="cancelled.emit()"
+        >
+          {{ cancelLabel() }}
+        </button>
+        <button
+          type="button"
+          [class]="confirmButtonClass()"
+          [disabled]="loading() || confirmDisabled()"
+          (click)="confirmed.emit()"
+        >
+          @if (loading()) {
+            Processing...
+          } @else {
+            {{ confirmLabel() }}
+          }
+        </button>
+      </footer>
+    </div>
+  </div>
+}
