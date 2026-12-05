@@ -34,15 +34,17 @@ export const routes: Routes = [
         title: 'Users | BuildZync Platform Admin',
         data: { screenId: 'ADM-SCR-004', breadcrumb: 'Users & Organisations' },
         loadComponent: () =>
-          import('./features/users/admin-users.component').then((m) => m.AdminUsersComponent),
+          import('./features/users/user-directory.component').then(
+            (m) => m.UserDirectoryComponent,
+          ),
       },
       {
         path: 'projects',
         title: 'Projects | BuildZync Platform Admin',
         data: { screenId: 'ADM-SCR-005', breadcrumb: 'Projects' },
         loadComponent: () =>
-          import('./features/projects/admin-projects.component').then(
-            (m) => m.AdminProjectsComponent,
+          import('./features/projects/project-oversight.component').then(
+            (m) => m.ProjectOversightComponent,
           ),
       },
       {
@@ -65,6 +67,33 @@ export const routes: Routes = [
       },
       { path: 'verification', pathMatch: 'full', redirectTo: 'verifications' },
       {
+        path: 'disputes',
+        title: 'Disputes & Escalations | BuildZync Platform Admin',
+        data: { screenId: 'ADM-SCR-010', breadcrumb: 'Disputes & Escalations' },
+        loadComponent: () =>
+          import('./features/disputes/dispute-queue/dispute-queue.component').then(
+            (m) => m.DisputeQueueComponent,
+          ),
+      },
+      {
+        path: 'disputes/:disputeId',
+        title: 'Dispute Case Review | BuildZync Platform Admin',
+        data: { screenId: 'ADM-SCR-010', breadcrumb: 'Dispute Ruling' },
+        loadComponent: () =>
+          import('./features/disputes/dispute-detail/dispute-detail.component').then(
+            (m) => m.DisputeDetailComponent,
+          ),
+      },
+      {
+        path: 'ai-governance',
+        title: 'AI & RAG Governance | BuildZync Platform Admin',
+        data: { screenId: 'ADM-SCR-011', breadcrumb: 'AI & RAG Governance' },
+        loadComponent: () =>
+          import('./features/ai-governance/ai-governance.component').then(
+            (m) => m.AiGovernanceComponent,
+          ),
+      },
+      {
         path: 'notifications',
         title: 'Notifications | BuildZync Platform Admin',
         data: { screenId: 'ADM-SCR-007', breadcrumb: 'Notifications' },
@@ -74,19 +103,20 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'audit',
-        title: 'Audit Log | BuildZync Platform Admin',
-        data: { screenId: 'ADM-SCR-008', breadcrumb: 'Audit Log' },
+        path: 'audit-logs',
+        title: 'Audit Logs | BuildZync Platform Admin',
+        data: { screenId: 'ADM-SCR-008', breadcrumb: 'Audit Logs' },
         loadComponent: () =>
-          import('./features/audit/admin-audit.component').then((m) => m.AdminAuditComponent),
+          import('./features/audit-logs/audit-logs.component').then((m) => m.AuditLogsComponent),
       },
+      { path: 'audit', pathMatch: 'full', redirectTo: 'audit-logs' },
       {
         path: 'settings',
         title: 'Settings | BuildZync Platform Admin',
-        data: { screenId: 'ADM-SCR-009', breadcrumb: 'Settings' },
+        data: { screenId: 'ADM-SCR-009', breadcrumb: 'System Settings' },
         loadComponent: () =>
-          import('./features/settings/admin-settings.component').then(
-            (m) => m.AdminSettingsComponent,
+          import('./features/settings/system-settings.component').then(
+            (m) => m.SystemSettingsComponent,
           ),
       },
     ],

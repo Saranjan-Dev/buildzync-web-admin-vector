@@ -1,0 +1,529 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>System Settings</span>
+    </div>
+    <h1 class="ap-page-title">System Settings & Governance Hub</h1>
+    <p class="ap-page-subtitle">
+      Configure platform fee & SLA parameters, notification templates, legal policies, trade
+      categories, privacy isolation rules, and admin security sessions.
+    </p>
+  </div>
+
+  <button type="button" class="bz-btn bz-btn-secondary" (click)="loadBundle()">
+    <app-bz-icon name="refresh" [size]="15" />
+    <span>Reload Settings</span>
+  </button>
+</header>
+
+<nav class="ap-tabs" aria-label="Settings hub sections">
+  @for (tab of tabs; track tab.value) {
+    <button
+      type="button"
+      class="ap-tab"
+      [class.is-active]="activeTab() === tab.value"
+      (click)="activeTab.set(tab.value)"
+    >
+      {{ tab.label }}
+    </button>
+  }
+</nav>
+
+@if (errorMessage()) {
+  <div class="ap-alert-error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="loadBundle()">
+      Retry
+    </button>
+  </div>
+}
+
+@if (loading()) {
+  <section class="ap-card set-card">
+    <p class="ap-cell-secondary">Loading platform configuration bundle...</p>
+  </section>
+} @else if (bundle(); as data) {
+  @switch (activeTab()) {
+    @case ('rules') {
+      <div class="set-rules-grid">
+        @for (item of data.platformSettings; track item.settingKey) {
+          <section class="ap-card set-card">
+            <div class="set-card__head">
+              <div>
+                <h2 class="ap-section-title">{{ item.label }}</h2>
+                <div class="ap-cell-secondary bz-mono">
+                  {{ item.settingKey }} · v{{ item.version }}
+                </div>
+              </div>
+              <span class="ap-cell-secondary">Updated {{ item.updatedAt | date: 'dd MMM yyyy' }}</span>
+            </div>
+            <p class="set-desc">{{ item.description }}</p>
+            <div class="set-inline-edit">
+              <input
+                type="text"
+                class="bz-input bz-mono"
+                [ngModel]="draftValueFor(item)"
+                (ngModelChange)="updateSettingDraft(item.settingKey, $event)"
+                [attr.aria-label]="item.label"
+              />
+              <button
+                type="button"
+                class="bz-btn bz-btn-primary"
+                [disabled]="savingSettingKey() === item.settingKey"
+                (click)="savePlatformSetting(item)"
+              >
+                {{ savingSettingKey() === item.settingKey ? 'Saving...' : 'Save Rule' }}
+              </button>
+            </div>
+          </section>
+        }
+      </div>
+    }
+
+    @case ('templates') {
+      <div class="set-split">
+        <app-data-table
+          title="Notification Template Library"
+          subtitle="Select a template to edit subject, locale, and token placeholders."
+          [isEmpty]="data.templates.length === 0"
+          [totalCount]="data.templates.length"
+          [pageSize]="20"
+        >
+          <tr table-head>
+            <th>Template</th>
+            <th>Channel / Locale</th>
+            <th>Status</th>
+            <th class="set-col-actions">Actions</th>
+          </tr>
+
+          @for (tpl of data.templates; track tpl.id) {
+            <tr table-body>
+              <td>
+                <div class="ap-cell-primary">{{ tpl.name }}</div>
+                <div class="ap-cell-secondary bz-mono">{{ tpl.templateKey }} · v{{ tpl.version }}</div>
+              </td>
+              <td>{{ tpl.channel }} · {{ tpl.locale.toUpperCase() }}</td>
+              <td>
+                <app-status-badge [state]="tpl.status" />
+              </td>
+              <td>
+                <div class="ap-table-actions">
+                  <button
+                    type="button"
+                    class="bz-btn bz-btn-secondary bz-btn-sm"
+                    (click)="selectTemplate(tpl)"
+                  >
+                    <app-bz-icon name="edit" [size]="14" />
+                    <span>Edit</span>
+                  </button>
+                  @if (tpl.status === 'Draft') {
+                    <button
+                      type="button"
+                      class="bz-btn bz-btn-success bz-btn-sm"
+                      (click)="publishTemplate(tpl)"
+                    >
+                      Publish
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </app-data-table>
+
+        <section class="ap-card set-card">
+          <div class="set-card__head">
+            <h2 class="ap-section-title">
+              {{ editingTemplateId() ? 'Edit Template' : 'Create Notification Template' }}
+            </h2>
+            <button type="button" class="bz-btn bz-btn-ghost bz-btn-sm" (click)="resetTemplateForm()">
+              New Template
+            </button>
+          </div>
+
+          <div class="set-form">
+            <div>
+              <label class="bz-label" for="tpl-name">Template Name *</label>
+              <input
+                id="tpl-name"
+                type="text"
+                class="bz-input"
+                [ngModel]="tplName()"
+                (ngModelChange)="tplName.set($event)"
+              />
+            </div>
+
+            <div class="set-two-col">
+              <div>
+                <label class="bz-label" for="tpl-channel">Channel</label>
+                <select
+                  id="tpl-channel"
+                  class="bz-select"
+                  [ngModel]="tplChannel()"
+                  (ngModelChange)="tplChannel.set($event)"
+                >
+                  <option value="Email">Email</option>
+                  <option value="InApp">InApp</option>
+                </select>
+              </div>
+              <div>
+                <label class="bz-label" for="tpl-locale">Locale</label>
+                <select
+                  id="tpl-locale"
+                  class="bz-select"
+                  [ngModel]="tplLocale()"
+                  (ngModelChange)="tplLocale.set($event)"
+                >
+                  <option value="en">English (en)</option>
+                  <option value="si">Sinhala (si)</option>
+                  <option value="ta">Tamil (ta)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="bz-label" for="tpl-subject">Subject Line *</label>
+              <input
+                id="tpl-subject"
+                type="text"
+                class="bz-input"
+                [ngModel]="tplSubject()"
+                (ngModelChange)="tplSubject.set($event)"
+              />
+            </div>
+
+            <div>
+              <label class="bz-label" for="tpl-body">Message Body</label>
+              <textarea
+                id="tpl-body"
+                class="bz-textarea"
+                rows="4"
+                [ngModel]="tplBody()"
+                (ngModelChange)="tplBody.set($event)"
+              ></textarea>
+            </div>
+
+            <button
+              type="button"
+              class="bz-btn bz-btn-primary"
+              [disabled]="savingTemplate()"
+              (click)="saveTemplate()"
+            >
+              {{ savingTemplate() ? 'Saving...' : 'Save Template' }}
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+
+    @case ('policies') {
+      <div class="set-split">
+        <app-data-table
+          title="Policy & Legal Charters"
+          subtitle="Published compliance SOPs and privacy documentation."
+          [isEmpty]="data.policies.length === 0"
+          [totalCount]="data.policies.length"
+          [pageSize]="20"
+        >
+          <tr table-head>
+            <th>Document</th>
+            <th>Version</th>
+            <th>Status</th>
+            <th class="set-col-actions">Edit</th>
+          </tr>
+          @for (doc of data.policies; track doc.id) {
+            <tr table-body>
+              <td>
+                <div class="ap-cell-primary">{{ doc.title }}</div>
+                <div class="ap-cell-secondary">{{ doc.docType }}</div>
+              </td>
+              <td class="bz-mono">v{{ doc.version }}</td>
+              <td>
+                <app-status-badge [state]="doc.status" />
+              </td>
+              <td>
+                <div class="ap-table-actions">
+                  <button
+                    type="button"
+                    class="bz-btn bz-btn-secondary bz-btn-sm"
+                    (click)="selectPolicy(doc)"
+                  >
+                    <app-bz-icon name="edit" [size]="14" />
+                    <span>Edit</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </app-data-table>
+
+        <section class="ap-card set-card">
+          <div class="set-card__head">
+            <h2 class="ap-section-title">
+              {{ editingPolicyId() ? 'Edit Policy Document' : 'Publish New Policy' }}
+            </h2>
+            <button type="button" class="bz-btn bz-btn-ghost bz-btn-sm" (click)="resetPolicyForm()">
+              New Document
+            </button>
+          </div>
+
+          <div class="set-form">
+            <div>
+              <label class="bz-label" for="pol-title">Policy Title *</label>
+              <input
+                id="pol-title"
+                type="text"
+                class="bz-input"
+                [ngModel]="polTitle()"
+                (ngModelChange)="polTitle.set($event)"
+              />
+            </div>
+
+            <div class="set-two-col">
+              <div>
+                <label class="bz-label" for="pol-type">Document Type</label>
+                <input
+                  id="pol-type"
+                  type="text"
+                  class="bz-input"
+                  [ngModel]="polDocType()"
+                  (ngModelChange)="polDocType.set($event)"
+                />
+              </div>
+              <div>
+                <label class="bz-label" for="pol-status">Publication State</label>
+                <select
+                  id="pol-status"
+                  class="bz-select"
+                  [ngModel]="polStatus()"
+                  (ngModelChange)="polStatus.set($event)"
+                >
+                  <option value="Published">Published</option>
+                  <option value="Draft">Draft</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="bz-label" for="pol-content">Markdown Content *</label>
+              <textarea
+                id="pol-content"
+                class="bz-textarea bz-mono"
+                rows="6"
+                [ngModel]="polContent()"
+                (ngModelChange)="polContent.set($event)"
+              ></textarea>
+            </div>
+
+            <button
+              type="button"
+              class="bz-btn bz-btn-primary"
+              [disabled]="savingPolicy()"
+              (click)="savePolicy()"
+            >
+              {{ savingPolicy() ? 'Publishing...' : 'Save & Increment Version' }}
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+
+    @case ('categories') {
+      <app-data-table
+        title="Trilingual Construction Service Categories"
+        subtitle="Toggle Active/Inactive taxonomy visibility synced to Owner discovery and Contractor profile chips."
+        [isEmpty]="data.serviceCategories.length === 0"
+        [totalCount]="data.serviceCategories.length"
+        [pageSize]="20"
+      >
+        <tr table-head>
+          <th>English</th>
+          <th>Tamil (தமிழ்)</th>
+          <th>Sinhala (සිංහල)</th>
+          <th>Version</th>
+          <th>Status</th>
+          <th class="set-col-actions">Toggle</th>
+        </tr>
+        @for (cat of data.serviceCategories; track cat.id) {
+          <tr table-body>
+            <td>
+              <div class="ap-cell-primary">{{ cat.nameEn }}</div>
+              <div class="ap-cell-secondary bz-mono">{{ cat.slug }}</div>
+            </td>
+            <td>{{ cat.nameTa }}</td>
+            <td>{{ cat.nameSi }}</td>
+            <td class="bz-mono">v{{ cat.version }}</td>
+            <td>
+              <app-status-badge [state]="cat.status" />
+            </td>
+            <td>
+              <div class="ap-table-actions">
+                <button
+                  type="button"
+                  class="ap-switch"
+                  [class.is-on]="cat.status === 'Active'"
+                  role="switch"
+                  [attr.aria-checked]="cat.status === 'Active'"
+                  [attr.aria-label]="'Toggle ' + cat.nameEn"
+                  (click)="toggleCategory(cat)"
+                >
+                  <span class="ap-switch__track"><span class="ap-switch__thumb"></span></span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </app-data-table>
+    }
+
+    @case ('privacy') {
+      <div class="ap-banner ap-banner--amber" role="note">
+        <app-bz-icon name="shield" [size]="18" />
+        <span>
+          Privacy Isolation Boundaries (ADM-UC-034): These zero-access rules are enforced at the
+          ASP.NET Core policy and PostgreSQL RLS layers. PlatformAdmin role grants never imply
+          unrestricted commercial or private chat read access.
+        </span>
+      </div>
+
+      <app-data-table
+        title="Tenant Data Isolation Matrix"
+        [isEmpty]="data.privacyRules.length === 0"
+        [totalCount]="data.privacyRules.length"
+        [pageSize]="20"
+      >
+        <tr table-head>
+          <th>Restricted Domain</th>
+          <th>Excluded Data Elements</th>
+          <th>Enforcement Layer</th>
+          <th>Status</th>
+        </tr>
+        @for (rule of data.privacyRules; track rule.id) {
+          <tr table-body>
+            <td class="ap-cell-primary">{{ rule.domain }}</td>
+            <td>{{ rule.restrictedData }}</td>
+            <td class="bz-mono">{{ rule.enforcementLayer }}</td>
+            <td>
+              <app-status-badge [state]="rule.status" />
+            </td>
+          </tr>
+        }
+      </app-data-table>
+    }
+
+    @case ('profile') {
+      <div class="set-split">
+        <section class="ap-card set-card">
+          <h2 class="ap-section-title">Administrator Profile</h2>
+          <div class="set-form">
+            <div>
+              <label class="bz-label" for="prof-name">Full Name *</label>
+              <input
+                id="prof-name"
+                type="text"
+                class="bz-input"
+                [ngModel]="profName()"
+                (ngModelChange)="profName.set($event)"
+              />
+            </div>
+            <div>
+              <label class="bz-label" for="prof-email">Governance Email *</label>
+              <input
+                id="prof-email"
+                type="email"
+                class="bz-input"
+                [ngModel]="profEmail()"
+                (ngModelChange)="profEmail.set($event)"
+              />
+            </div>
+            <div>
+              <label class="bz-label" for="prof-phone">Contact Phone</label>
+              <input
+                id="prof-phone"
+                type="text"
+                class="bz-input"
+                [ngModel]="profPhone()"
+                (ngModelChange)="profPhone.set($event)"
+              />
+            </div>
+            <button
+              type="button"
+              class="bz-btn bz-btn-primary"
+              [disabled]="profileInvalid() || savingProfile()"
+              (click)="saveAdminProfile()"
+            >
+              {{ savingProfile() ? 'Saving...' : 'Save Profile' }}
+            </button>
+          </div>
+        </section>
+
+        <section class="ap-card set-card">
+          <div class="set-card__head">
+            <h2 class="ap-section-title">Security Posture & Active Sessions</h2>
+            <app-status-badge state="Verified" customLabel="MFA Enforced" />
+          </div>
+
+          @if (currentAdmin(); as admin) {
+            <div class="ap-kv-grid">
+              <div class="ap-kv-item">
+                <div class="ap-kv-item__label">Token Version</div>
+                <div class="ap-kv-item__value bz-mono">v{{ admin.tokenVersion }}</div>
+              </div>
+              <div class="ap-kv-item">
+                <div class="ap-kv-item__label">Failed Logins</div>
+                <div class="ap-kv-item__value">{{ admin.failedLoginAttempts }}</div>
+              </div>
+              <div class="ap-kv-item">
+                <div class="ap-kv-item__label">Last Verified Login</div>
+                <div class="ap-kv-item__value">
+                  {{ admin.lastLoginAt | date: 'dd MMM yyyy, HH:mm' }}
+                </div>
+              </div>
+            </div>
+          }
+
+          <div class="set-sessions-list">
+            @for (sess of data.activeSessions; track sess.sessionId) {
+              <div class="set-session-row">
+                <div>
+                  <div class="ap-cell-primary">
+                    {{ sess.userAgentSummary }}
+                    @if (sess.isCurrent) {
+                      <span class="ap-badge ap-badge--green">Current Session</span>
+                    }
+                  </div>
+                  <div class="ap-cell-secondary bz-mono">
+                    {{ sess.ipAddressMasked }} · Active {{ sess.lastActivityAt | date: 'dd MMM, HH:mm' }}
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <button
+            type="button"
+            class="bz-btn bz-btn-danger"
+            [disabled]="otherSessionsCount() === 0"
+            (click)="openRevokeModal()"
+          >
+            <app-bz-icon name="key" [size]="15" />
+            <span>Revoke Other Active Sessions ({{ otherSessionsCount() }})</span>
+          </button>
+        </section>
+      </div>
+    }
+  }
+}
+
+<app-confirm-modal
+  [open]="revokeModalOpen()"
+  title="Revoke Other Active Admin Sessions"
+  message="This immediately invalidates all secondary sessions by incrementing your tokenVersion. Your current browser session remains active."
+  confirmLabel="Revoke Sessions"
+  variant="danger"
+  [loading]="revokingSessions()"
+  (confirmed)="confirmRevokeOtherSessions()"
+  (cancelled)="closeRevokeModal()"
+/>

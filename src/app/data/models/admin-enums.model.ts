@@ -79,3 +79,34 @@ export type ProjectComplianceStatus =
   | 'VerificationPending'
   | 'UnderAuditReview'
   | 'Restricted';
+
+/**
+ * Dimension 5 — Escalated Dispute & Governance Ruling enums.
+ */
+export type DisputeCategory = 'Claim' | 'Variation' | 'Handover';
+
+export type DisputeStatus =
+  | 'Escalated'
+  | 'UnderReview'
+  | 'EvidenceRequested'
+  | 'Resolved'
+  | 'Dismissed'
+  | 'Closed';
+
+export type DisputeSeverity = 'Critical' | 'High' | 'Medium';
+
+export type DisputeRulingDisposition =
+  | 'UpholdOwner'
+  | 'UpholdContractor'
+  | 'PartialAdjustment'
+  | 'ReturnForRectification'
+  | 'DismissEscalation';
+
+/**
+ * Dimension 6 — AI/RAG Governance enums across all 14 BuildZync AI capabilities.
+ */
+export type AiCapabilityScope = 'Owner' | 'Contractor' | 'Supervisor' | 'CrossApp';
+
+export type AiReleaseGate = 'Production' | 'Beta' | 'ConditionalGated';
+
+export type RagIndexHealthStatus = 'Healthy' | 'Degraded' | 'Reindexing' | 'Offline';

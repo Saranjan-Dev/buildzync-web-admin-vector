@@ -44,3 +44,14 @@ export interface AdminProjectDetailMetadata extends AdminProjectMetadata {
   statusHistory: AdminProjectStatusHistoryItem[];
   privacyRedactionNotice: string;
 }
+
+export interface AdminProjectQuery {
+  search?: string;
+  status?: ProjectStatus | 'ALL';
+  district?: string | 'ALL';
+  complianceStatus?: ProjectComplianceStatus | 'ALL';
+  page?: number;
+  pageSize?: number;
+}
+
+export type AdminProjectStatusCounts = Record<string, number>;

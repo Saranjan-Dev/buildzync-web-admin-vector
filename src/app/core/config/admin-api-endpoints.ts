@@ -61,5 +61,33 @@ export const ADMIN_API_ENDPOINTS = {
   settings: {
     list: '/v1/admin/settings', // GAP-ADM-10: service categories CRUD/toggle TBD
     update: (settingKey: string) => `/v1/admin/settings/${encodeURIComponent(settingKey)}`,
+    serviceCategoryToggle: (categoryId: string) =>
+      `/v1/admin/settings/service-categories/${encodeURIComponent(categoryId)}/status`,
+  },
+  disputes: {
+    list: '/v1/admin/disputes',
+    detail: (disputeId: string) => `/v1/admin/disputes/${encodeURIComponent(disputeId)}`,
+    ruling: (disputeId: string) => `/v1/admin/disputes/${encodeURIComponent(disputeId)}/ruling`,
+    status: (disputeId: string) => `/v1/admin/disputes/${encodeURIComponent(disputeId)}/status`,
+  },
+  aiGovernance: {
+    snapshot: '/v1/admin/ai-governance/overview',
+    toggleFeature: (featureCode: string) =>
+      `/v1/admin/ai-governance/features/${encodeURIComponent(featureCode)}/toggle`,
+    killSwitch: '/v1/admin/ai-governance/kill-switch',
+    reindex: (collectionId: string) =>
+      `/v1/admin/ai-governance/rag-indexes/${encodeURIComponent(collectionId)}/reindex`,
+  },
+  notifications: {
+    inbox: '/v1/admin/notifications/inbox',
+    markRead: (notificationId: string) =>
+      `/v1/admin/notifications/inbox/${encodeURIComponent(notificationId)}/read`,
+    retryDelivery: (recordId: string) =>
+      `/v1/admin/announcements/delivery/${encodeURIComponent(recordId)}/retry`,
+  },
+  profile: {
+    update: '/v1/admin/profile',
+    sessions: '/v1/admin/sessions',
+    revokeOtherSessions: '/v1/admin/sessions/revoke-others',
   },
 } as const;

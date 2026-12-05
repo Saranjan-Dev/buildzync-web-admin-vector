@@ -12,6 +12,11 @@ const GREEN_STATES = new Set([
   'Sent',
   'Success',
   'Compliant',
+  'Resolved',
+  'Healthy',
+  'Production',
+  'Enforced',
+  'Enabled',
 ]);
 
 const AMBER_STATES = new Set([
@@ -29,6 +34,13 @@ const AMBER_STATES = new Set([
   'Tendering',
   'TenderReady',
   'DirectRequest',
+  'UnderReview',
+  'EvidenceRequested',
+  'Degraded',
+  'Reindexing',
+  'Beta',
+  'High',
+  'Medium',
 ]);
 
 const RED_STATES = new Set([
@@ -41,11 +53,27 @@ const RED_STATES = new Set([
   'Cancelled',
   'Restricted',
   'Inactive',
+  'Escalated',
+  'Critical',
+  'Offline',
+  'Disabled',
+  'KillSwitchActive',
 ]);
 
-const PURPLE_STATES = new Set(['Appealed', 'PlatformAdmin']);
+const PURPLE_STATES = new Set(['Appealed', 'PlatformAdmin', 'ConditionalGated', 'Variation']);
 
-const BLUE_STATES = new Set(['ProjectOwner', 'ContractorPM', 'SiteEngineer', 'SiteSupervisor']);
+const BLUE_STATES = new Set([
+  'ProjectOwner',
+  'ContractorPM',
+  'SiteEngineer',
+  'SiteSupervisor',
+  'Claim',
+  'Handover',
+  'Owner',
+  'Contractor',
+  'Supervisor',
+  'CrossApp',
+]);
 
 @Component({
   selector: 'app-status-badge',

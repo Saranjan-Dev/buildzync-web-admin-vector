@@ -1,0 +1,282 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>Projects Oversight</span>
+    </div>
+    <h1 class="ap-page-title">Projects & Construction Oversight</h1>
+    <p class="ap-page-subtitle">
+      Non-invasive platform-wide project registry tracking lifecycle transitions, district coverage,
+      and compliance posture.
+    </p>
+  </div>
+
+  <button type="button" class="bz-btn bz-btn-secondary" (click)="loadProjects()">
+    <app-bz-icon name="refresh" [size]="15" />
+    <span>Refresh Registry</span>
+  </button>
+</header>
+
+<div class="ap-banner ap-banner--amber" role="note">
+  <app-bz-icon name="lock" [size]="18" />
+  <div>
+    <strong>Tenant Privacy Lock Active (ADM-UC-012):</strong>
+    Private site chat threads, contractor margins, BOQ unit rates, unapproved contract sums, Owner
+    personal contact numbers, bank proof slips, and unpublished field logs are strictly redacted at
+    the API boundary.
+  </div>
+</div>
+
+<section class="ap-kpi-strip" aria-label="Project lifecycle overview">
+  @for (chip of statusChips.slice(0, 6); track chip.value) {
+    <button
+      type="button"
+      class="ap-kpi-mini ap-kpi-mini--clickable"
+      [class.is-active]="statusFilter() === chip.value"
+      (click)="selectStatus(chip.value)"
+    >
+      <span class="ap-kpi-mini__label">{{ chip.label }}</span>
+      <span class="ap-kpi-mini__value">{{ countForStatus(chip.value) }}</span>
+      <span class="ap-kpi-mini__meta">Metadata projection</span>
+    </button>
+  }
+</section>
+
+<section class="ap-card ap-filter-bar" aria-label="Project filters">
+  <div class="ap-search-box">
+    <app-bz-icon name="search" [size]="16" />
+    <input
+      type="search"
+      class="bz-input"
+      placeholder="Search ref code, project title, trade, or awarded firm..."
+      [ngModel]="searchQuery()"
+      (ngModelChange)="onSearchChange($event)"
+      aria-label="Search projects metadata"
+    />
+  </div>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="statusFilter()"
+    (ngModelChange)="selectStatus($event)"
+    aria-label="Filter by lifecycle status"
+  >
+    @for (chip of statusChips; track chip.value) {
+      <option [value]="chip.value">{{ chip.label }}</option>
+    }
+  </select>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="districtFilter()"
+    (ngModelChange)="onDistrictChange($event)"
+    aria-label="Filter by district"
+  >
+    <option value="ALL">All Districts</option>
+    @for (district of districts; track district) {
+      <option [value]="district">{{ district }}</option>
+    }
+  </select>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="complianceFilter()"
+    (ngModelChange)="onComplianceChange($event)"
+    aria-label="Filter by compliance status"
+  >
+    <option value="ALL">All Compliance States</option>
+    <option value="Compliant">Compliant</option>
+    <option value="VerificationPending">Verification Pending</option>
+    <option value="UnderAuditReview">Under Audit Review</option>
+    <option value="Restricted">Restricted</option>
+  </select>
+
+  @if (hasActiveFilters()) {
+    <button type="button" class="bz-btn bz-btn-ghost" (click)="clearFilters()">
+      Clear Filters
+    </button>
+  }
+</section>
+
+@if (errorMessage()) {
+  <div class="ap-alert-error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="loadProjects()">
+      Retry
+    </button>
+  </div>
+}
+
+<app-data-table
+  title="Platform Project Registry"
+  subtitle="Privacy-safe metadata projection (GAP-ADM-13). Click Inspect to open the lifecycle & participant drawer."
+  [loading]="loading()"
+  [isEmpty]="projects().length === 0"
+  emptyIcon="briefcase"
+  emptyTitle="No matching projects"
+  emptyDescription="Adjust your district, lifecycle status, or search filter."
+  [page]="page()"
+  [pageSize]="pageSize"
+  [totalCount]="totalCount()"
+  (pageChange)="onPageChange($event)"
+>
+  <tr table-head>
+    <th>Reference</th>
+    <th>Project & Trade</th>
+    <th>District</th>
+    <th>Parties (Aliased)</th>
+    <th>Lifecycle</th>
+    <th>Compliance</th>
+    <th>Updated</th>
+    <th class="prj-col-actions">Drill-Down</th>
+  </tr>
+
+  @for (project of projects(); track project.id) {
+    <tr table-body>
+      <td>
+        <span class="bz-mono ap-cell-primary">{{ project.referenceCode }}</span>
+      </td>
+      <td>
+        <div class="ap-cell-primary">{{ project.title }}</div>
+        <div class="ap-cell-secondary">{{ project.serviceCategory }}</div>
+      </td>
+      <td>{{ project.district }}</td>
+      <td>
+        <div class="ap-cell-primary">{{ project.ownerDisplayAlias }}</div>
+        <div class="ap-cell-secondary">
+          {{ project.awardedOrganisationName || 'Tendering / Unassigned' }}
+        </div>
+      </td>
+      <td>
+        <app-status-badge [state]="project.status" />
+      </td>
+      <td>
+        <app-status-badge [state]="project.complianceStatus" />
+      </td>
+      <td>
+        <span class="ap-cell-secondary">{{ project.updatedAt | date: 'dd MMM yyyy' }}</span>
+      </td>
+      <td>
+        <div class="ap-table-actions">
+          <button
+            type="button"
+            class="bz-btn bz-btn-secondary bz-btn-sm"
+            (click)="openProjectDetail(project)"
+          >
+            <app-bz-icon name="eye" [size]="14" />
+            <span>Inspect</span>
+          </button>
+        </div>
+      </td>
+    </tr>
+  }
+</app-data-table>
+
+@if (drawerOpen()) {
+  <div
+    class="ap-drawer-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Project metadata inspection drawer"
+    (click)="closeDrawer()"
+  >
+    <aside class="ap-drawer" (click)="$event.stopPropagation()">
+      <header class="ap-drawer__header">
+        <div>
+          <h2 class="ap-drawer__title">
+            {{ selectedProject()?.title || 'Loading Metadata...' }}
+          </h2>
+          <p class="ap-drawer__subtitle bz-mono">
+            {{ selectedProject()?.referenceCode }} · {{ selectedProject()?.district }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="bz-btn bz-btn-ghost bz-btn-sm"
+          aria-label="Close project drawer"
+          (click)="closeDrawer()"
+        >
+          <app-bz-icon name="x" [size]="16" />
+        </button>
+      </header>
+
+      <div class="ap-drawer__body">
+        @if (detailLoading()) {
+          <p class="ap-cell-secondary">Loading metadata projection and transition timeline...</p>
+        } @else if (selectedProject(); as detail) {
+          <div class="ap-banner ap-banner--amber">
+            <app-bz-icon name="lock" [size]="16" />
+            <span>{{ detail.privacyRedactionNotice }}</span>
+          </div>
+
+          <div class="ap-kv-grid">
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Lifecycle Status</div>
+              <div class="ap-kv-item__value">
+                <app-status-badge [state]="detail.status" />
+              </div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Compliance Posture</div>
+              <div class="ap-kv-item__value">
+                <app-status-badge [state]="detail.complianceStatus" />
+              </div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Service Category</div>
+              <div class="ap-kv-item__value">{{ detail.serviceCategory }}</div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Created</div>
+              <div class="ap-kv-item__value">{{ detail.createdAt | date: 'dd MMM yyyy' }}</div>
+            </div>
+          </div>
+
+          <section class="prj-section">
+            <h3 class="prj-section__title">Authorized Party Snapshots</h3>
+            <div class="prj-stack">
+              @for (party of detail.participants; track party.displayLabel) {
+                <div class="prj-list-card">
+                  <div>
+                    <div class="ap-cell-primary">{{ party.displayLabel }}</div>
+                    <div class="ap-cell-secondary">{{ party.roleLabel }}</div>
+                  </div>
+                  @if (party.verificationSnapshot) {
+                    <app-status-badge [state]="party.verificationSnapshot" />
+                  }
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="prj-section">
+            <h3 class="prj-section__title">Lifecycle Transition Timeline</h3>
+            <div class="prj-stack">
+              @for (step of detail.statusHistory; track step.id) {
+                <div class="prj-timeline-row">
+                  <div class="prj-timeline-row__top">
+                    <div class="prj-timeline-row__states">
+                      @if (step.fromStatus) {
+                        <span class="ap-cell-secondary">{{ step.fromStatus }} →</span>
+                      }
+                      <app-status-badge [state]="step.toStatus" />
+                    </div>
+                    <span class="ap-cell-secondary">
+                      {{ step.changedAt | date: 'dd MMM yyyy, HH:mm' }}
+                    </span>
+                  </div>
+                  <div class="ap-cell-secondary">Gate / Actor: {{ step.actorRoleLabel }}</div>
+                </div>
+              }
+            </div>
+          </section>
+        }
+      </div>
+
+      <footer class="ap-drawer__footer">
+        <button type="button" class="bz-btn bz-btn-secondary" (click)="closeDrawer()">Close</button>
+      </footer>
+    </aside>
+  </div>
+}

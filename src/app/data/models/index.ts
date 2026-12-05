@@ -8,3 +8,5 @@ export * from './admin-verification.model';
 export * from './admin-notification.model';
 export * from './admin-audit.model';
 export * from './admin-settings.model';
+export * from './admin-dispute.model';
+export * from './admin-ai-governance.model';

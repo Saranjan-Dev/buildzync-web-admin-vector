@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, delay, map } from 'rxjs';
+import { Observable, delay, forkJoin, map } from 'rxjs';
 import { AdminDashboardService } from '../../core/services/admin-dashboard.service';
 import { ContractorVerificationService } from '../../core/services/contractor-verification.service';
+import { DisputeService } from '../../core/services/dispute.service';
 import {
   AdminDashboardStats,
   AdminDistributionSlice,
@@ -87,6 +88,7 @@ const TIMEFRAME_DATA: Record<DashboardTimeframe, TimeframeBaseline> = {
 @Injectable()
 export class StubAdminDashboardService extends AdminDashboardService {
   private readonly verificationService = inject(ContractorVerificationService);
+  private readonly disputeService = inject(DisputeService);
 
   override getDashboardStats(timeframe: DashboardTimeframe): Observable<AdminDashboardStats> {
     const base = TIMEFRAME_DATA[timeframe];
@@ -130,9 +132,12 @@ export class StubAdminDashboardService extends AdminDashboardService {
       },
     ];
 
-    return this.verificationService.getStatusCounts().pipe(
+    return forkJoin({
+      counts: this.verificationService.getStatusCounts(),
+      openDisputes: this.disputeService.getOpenDisputesCount(),
+    }).pipe(
       delay(220),
-      map((counts) => {
+      map(({ counts, openDisputes }) => {
         const pendingCount = counts['Pending Review'];
         const needsInfoCount = counts['Needs Information'];
         const appealedCount = counts['Appealed'];
@@ -150,7 +155,7 @@ export class StubAdminDashboardService extends AdminDashboardService {
             projectGrowthPercent: base.projectGrowthPercent,
             pendingVerificationsCount: pendingCount,
             appealedVerificationsCount: appealedCount,
-            openDisputesCount: base.openDisputesCount + appealedCount,
+            openDisputesCount: openDisputes + appealedCount,
           },
           registrationTrends: base.trends,
           userDistribution: distribution,
@@ -167,12 +172,22 @@ export class StubAdminDashboardService extends AdminDashboardService {
               ctaLabel: 'Review Queue',
             },
             {
+              id: 'qa-escalated-disputes',
+              title: 'Escalated Project Disputes',
+              description:
+                'Contested variation deltas, milestone claims, and handover returns awaiting admin ruling.',
+              count: openDisputes,
+              priority: openDisputes > 0 ? 'high' : 'normal',
+              route: '/admin/disputes',
+              ctaLabel: 'Open Disputes',
+            },
+            {
               id: 'qa-appealed-cases',
-              title: 'Formal Appeals & Disputes',
+              title: 'Formal Verification Appeals',
               description:
                 'Rejected or suspended firms submitting formal rectification statements for adjudication.',
               count: appealedCount,
-              priority: appealedCount > 0 ? 'high' : 'normal',
+              priority: appealedCount > 0 ? 'medium' : 'normal',
               route: '/admin/verifications',
               queryParams: { state: 'Appealed' },
               ctaLabel: 'Inspect Appeals',

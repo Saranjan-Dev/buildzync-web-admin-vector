@@ -1,0 +1,107 @@
+.dd-back-row {
+  margin-bottom: var(--space-3);
+}
+
+.dd-loading {
+  padding: var(--space-6);
+}
+
+.dd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+
+  @media (max-width: 980px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dd-main-col,
+.dd-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dd-card {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dd-statement {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dd-subhead {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bz-text-muted);
+}
+
+.dd-body-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--bz-text);
+  line-height: 1.55;
+}
+
+.dd-evidence-list,
+.dd-timeline,
+.dd-form,
+.dd-triage-btns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dd-evidence-item,
+.dd-timeline-item {
+  padding: var(--space-3);
+  border-radius: var(--bz-radius-md);
+  border: 1px solid var(--bz-border);
+  background: var(--bz-surface);
+}
+
+.dd-evidence-item__top,
+.dd-timeline-item__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.dd-evidence-preview {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--bz-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dd-ruling-recorded {
+  border-color: var(--bz-success-border);
+  background: linear-gradient(180deg, var(--bz-success-soft) 0%, #FFFFFF 120px);
+}

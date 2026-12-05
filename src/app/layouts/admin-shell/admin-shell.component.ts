@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, finalize } from 'rxjs';
 import { AdminAuthService } from '../../core/auth/admin-auth.service';
 import { ContractorVerificationService } from '../../core/services/contractor-verification.service';
+import { DisputeService } from '../../core/services/dispute.service';
 import {
   BzIconComponent,
   BzIconName,
@@ -21,7 +22,7 @@ interface AdminNavItem {
   label: string;
   route: string;
   icon: BzIconName;
-  badgeType?: 'verificationCount' | 'unreadDot';
+  badgeType?: 'verificationCount' | 'disputesCount' | 'unreadDot';
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
@@ -35,12 +36,19 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     badgeType: 'verificationCount',
   },
   {
+    label: 'Disputes',
+    route: '/admin/disputes',
+    icon: 'scale',
+    badgeType: 'disputesCount',
+  },
+  { label: 'AI & RAG', route: '/admin/ai-governance', icon: 'cpu' },
+  {
     label: 'Notifications',
     route: '/admin/notifications',
     icon: 'bell',
     badgeType: 'unreadDot',
   },
-  { label: 'Audit Log', route: '/admin/audit', icon: 'file' },
+  { label: 'Audit Logs', route: '/admin/audit-logs', icon: 'file' },
   { label: 'Settings', route: '/admin/settings', icon: 'settings' },
 ];
 
@@ -63,6 +71,7 @@ export class AdminShellComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly verificationService = inject(ContractorVerificationService);
+  private readonly disputeService = inject(DisputeService);
   protected readonly authService = inject(AdminAuthService);
 
   protected readonly navItems = ADMIN_NAV_ITEMS;
@@ -72,6 +81,7 @@ export class AdminShellComponent {
   protected readonly activeBreadcrumb = signal<string>('Dashboard');
 
   protected readonly pendingVerifications = this.authService.pendingVerificationsCount;
+  protected readonly openDisputesCount = signal<number>(0);
   protected readonly hasUnreadNotifications = this.authService.hasUnreadNotifications;
 
   protected readonly adminDisplayName = computed<string>(
@@ -106,6 +116,13 @@ export class AdminShellComponent {
             counts['Pending Review'] + counts['Appealed'],
           );
         },
+      });
+
+    this.disputeService
+      .getOpenDisputesCount()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (count) => this.openDisputesCount.set(count),
       });
 
     this.router.events

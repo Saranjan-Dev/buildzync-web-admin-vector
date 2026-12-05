@@ -1,3 +1,4 @@
+import { AdminActiveSession } from './admin-auth.model';
 import { LocaleCode, NotificationChannel } from './admin-enums.model';
 
 export interface NotificationTemplate {
@@ -48,4 +49,21 @@ export interface AdminProfileUpdateRequest {
   fullName: string;
   email: string;
   phone: string;
+}
+
+export interface PrivacyIsolationRule {
+  id: string;
+  domain: string;
+  restrictedData: string;
+  enforcementLayer: string;
+  status: 'Enforced';
+}
+
+export interface SystemSettingsBundle {
+  platformSettings: PlatformSettingItem[];
+  templates: NotificationTemplate[];
+  policies: PolicyDocument[];
+  serviceCategories: ServiceCategory[];
+  privacyRules: PrivacyIsolationRule[];
+  activeSessions: AdminActiveSession[];
 }

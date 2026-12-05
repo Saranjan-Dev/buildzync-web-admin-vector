@@ -37,6 +37,12 @@
             </span>
           }
 
+          @if (item.badgeType === 'disputesCount' && openDisputesCount() > 0) {
+            <span class="adm-nav__badge" [attr.aria-label]="openDisputesCount() + ' open disputes'">
+              {{ openDisputesCount() }}
+            </span>
+          }
+
           @if (item.badgeType === 'unreadDot' && hasUnreadNotifications()) {
             <span class="adm-nav__dot" aria-label="Unread notifications"></span>
           }

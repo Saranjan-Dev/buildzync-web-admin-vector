@@ -72,3 +72,25 @@ export interface AdminUserReactivateRequest {
   rationale: string;
   expectedVersion?: number;
 }
+
+export interface AdminUserDirectoryQuery {
+  search?: string;
+  role?: SystemRole | 'ALL';
+  accountState?: UserAccountState | 'ALL';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AdminUserLinkedProject {
+  projectId: string;
+  referenceCode: string;
+  title: string;
+  status: string;
+  district: string;
+}
+
+export interface AdminUserDetail extends AdminUserAccount {
+  linkedProjects: AdminUserLinkedProject[];
+  restrictionHistory: AccountRestrictionRecord[];
+  organisationSummary: AdminOrganisationSummary | null;
+}

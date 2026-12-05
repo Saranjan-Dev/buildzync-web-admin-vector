@@ -1,0 +1,268 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>Notifications</span>
+    </div>
+    <h1 class="ap-page-title">Platform Communications & Outbox</h1>
+    <p class="ap-page-subtitle">
+      Triage governance alerts, broadcast targeted platform announcements, and retry failed outbox
+      deliveries.
+    </p>
+  </div>
+
+  <button type="button" class="bz-btn bz-btn-secondary" (click)="loadAll()">
+    <app-bz-icon name="refresh" [size]="15" />
+    <span>Refresh</span>
+  </button>
+</header>
+
+<nav class="ap-tabs" aria-label="Notification sections">
+  <button
+    type="button"
+    class="ap-tab"
+    [class.is-active]="activeTab() === 'inbox'"
+    (click)="activeTab.set('inbox')"
+  >
+    Admin Inbox ({{ unreadCount() }} unread)
+  </button>
+  <button
+    type="button"
+    class="ap-tab"
+    [class.is-active]="activeTab() === 'broadcasts'"
+    (click)="activeTab.set('broadcasts')"
+  >
+    Broadcast Announcements
+  </button>
+  <button
+    type="button"
+    class="ap-tab"
+    [class.is-active]="activeTab() === 'delivery'"
+    (click)="activeTab.set('delivery')"
+  >
+    Outbox Delivery Health ({{ failedDeliveriesCount() }} failed)
+  </button>
+</nav>
+
+@if (errorMessage()) {
+  <div class="ap-alert-error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="loadAll()">Retry</button>
+  </div>
+}
+
+@if (loading()) {
+  <section class="ap-card ntf-card">
+    <p class="ap-cell-secondary">Loading communications and outbox metrics...</p>
+  </section>
+} @else {
+  @switch (activeTab()) {
+    @case ('inbox') {
+      <section class="ap-card ntf-card">
+        <h2 class="ap-section-title">Governance Alert Inbox</h2>
+        @if (inbox().length === 0) {
+          <app-empty-state icon="inbox" title="Inbox clear" description="No governance alerts." />
+        } @else {
+          <div class="ntf-list">
+            @for (item of inbox(); track item.id) {
+              <div class="ntf-item" [class.is-unread]="!item.isRead">
+                <div class="ntf-item__body">
+                  <div class="ntf-item__meta">
+                    <app-status-badge [state]="item.category" />
+                    <span class="ap-cell-secondary">
+                      {{ item.timestamp | date: 'dd MMM yyyy, HH:mm' }}
+                    </span>
+                  </div>
+                  <div class="ap-cell-primary">{{ item.title }}</div>
+                  <p class="ntf-item__msg">{{ item.message }}</p>
+                </div>
+                <div class="ntf-item__actions">
+                  <a class="bz-btn bz-btn-secondary bz-btn-sm" [routerLink]="item.targetRoute">
+                    Open
+                  </a>
+                  @if (!item.isRead) {
+                    <button
+                      type="button"
+                      class="bz-btn bz-btn-ghost bz-btn-sm"
+                      (click)="markRead(item)"
+                    >
+                      Mark Read
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @case ('broadcasts') {
+      <div class="ntf-split">
+        <section class="ap-card ntf-card">
+          <h2 class="ap-section-title">Compose Platform Broadcast</h2>
+          <div class="ntf-form">
+            <div>
+              <label class="bz-label" for="ann-title">Announcement Title *</label>
+              <input
+                id="ann-title"
+                type="text"
+                class="bz-input"
+                placeholder="e.g. CIDA Grade Renewal Notice..."
+                [ngModel]="annTitle()"
+                (ngModelChange)="annTitle.set($event)"
+              />
+            </div>
+
+            <div>
+              <label class="bz-label" for="ann-audience">Target Audience</label>
+              <select
+                id="ann-audience"
+                class="bz-select"
+                [ngModel]="annAudience()"
+                (ngModelChange)="annAudience.set($event)"
+              >
+                <option value="All Users">All Users</option>
+                <option value="Project Owners">Project Owners</option>
+                <option value="Contractors">Contractors</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="bz-label" for="ann-body">Message Body *</label>
+              <textarea
+                id="ann-body"
+                class="bz-textarea"
+                rows="4"
+                placeholder="Enter governance announcement message..."
+                [ngModel]="annBody()"
+                (ngModelChange)="annBody.set($event)"
+              ></textarea>
+            </div>
+
+            <div class="ntf-btn-row">
+              <button
+                type="button"
+                class="bz-btn bz-btn-secondary"
+                [disabled]="annCreating()"
+                (click)="sendBroadcast(false)"
+              >
+                Save Draft
+              </button>
+              <button
+                type="button"
+                class="bz-btn bz-btn-primary"
+                [disabled]="annCreating()"
+                (click)="sendBroadcast(true)"
+              >
+                <app-bz-icon name="send" [size]="14" />
+                <span>Publish Broadcast</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <app-data-table
+          title="Broadcast History"
+          [isEmpty]="announcements().length === 0"
+          [totalCount]="announcements().length"
+          [pageSize]="20"
+        >
+          <tr table-head>
+            <th>Announcement</th>
+            <th>Audience</th>
+            <th>Status</th>
+            <th class="ntf-col-actions">Action</th>
+          </tr>
+          @for (ann of announcements(); track ann.id) {
+            <tr table-body>
+              <td>
+                <div class="ap-cell-primary">{{ ann.title }}</div>
+                <div class="ap-cell-secondary">{{ ann.messageBody }}</div>
+              </td>
+              <td>{{ ann.targetAudience }}</td>
+              <td>
+                <app-status-badge [state]="ann.status" />
+              </td>
+              <td>
+                <div class="ap-table-actions">
+                  @if (ann.status !== 'Published') {
+                    <button
+                      type="button"
+                      class="bz-btn bz-btn-primary bz-btn-sm"
+                      (click)="publishDraft(ann)"
+                    >
+                      Publish
+                    </button>
+                  } @else {
+                    <span class="ap-cell-secondary">
+                      {{ ann.publishedAt | date: 'dd MMM yyyy' }}
+                    </span>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </app-data-table>
+      </div>
+    }
+
+    @case ('delivery') {
+      <app-data-table
+        title="Outbox Transactional Delivery Health"
+        subtitle="Inspect failed email/in-app dispatch attempts and trigger idempotent retries."
+        [isEmpty]="deliveryLog().length === 0"
+        [totalCount]="deliveryLog().length"
+        [pageSize]="20"
+      >
+        <tr table-head>
+          <th>Alert / Recipient</th>
+          <th>Channel</th>
+          <th>Attempts</th>
+          <th>State</th>
+          <th>Last Attempt</th>
+          <th class="ntf-col-actions">Action</th>
+        </tr>
+        @for (rec of deliveryLog(); track rec.id) {
+          <tr table-body>
+            <td>
+              <div class="ap-cell-primary">{{ rec.title }}</div>
+              <div class="ap-cell-secondary">
+                {{ rec.recipientName }} ({{ rec.recipientCategory }})
+              </div>
+              @if (rec.errorCode) {
+                <div class="ntf-err-code bz-mono">{{ rec.errorCode }}</div>
+              }
+            </td>
+            <td>{{ rec.channel }}</td>
+            <td class="bz-mono">{{ rec.attemptCount }}</td>
+            <td>
+              <app-status-badge [state]="rec.deliveryState" />
+            </td>
+            <td>
+              <span class="ap-cell-secondary">{{ rec.lastAttemptAt | date: 'dd MMM, HH:mm' }}</span>
+            </td>
+            <td>
+              <div class="ap-table-actions">
+                @if (rec.deliveryState === 'Failed') {
+                  <button
+                    type="button"
+                    class="bz-btn bz-btn-primary bz-btn-sm"
+                    [disabled]="retryingId() === rec.id"
+                    (click)="retryDelivery(rec)"
+                  >
+                    <app-bz-icon name="refresh" [size]="14" />
+                    <span>{{ retryingId() === rec.id ? 'Retrying...' : 'Retry Delivery' }}</span>
+                  </button>
+                } @else {
+                  <span class="ap-cell-secondary">Delivered</span>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </app-data-table>
+    }
+  }
+}

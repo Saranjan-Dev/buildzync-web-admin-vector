@@ -1,0 +1,418 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>Users & Organisations</span>
+    </div>
+    <h1 class="ap-page-title">Users & Organizations Directory</h1>
+    <p class="ap-page-subtitle">
+      Govern Project Owners, Contractor PMs, Site Supervisors, and internal staff. Account
+      sanctions remain strictly independent from company BRN/CIDA verification state.
+    </p>
+  </div>
+
+  <div class="usr-header-actions">
+    <button type="button" class="bz-btn bz-btn-secondary" (click)="loadUsers()">
+      <app-bz-icon name="refresh" [size]="15" />
+      <span>Refresh</span>
+    </button>
+    <button type="button" class="bz-btn bz-btn-primary" (click)="exportDirectoryCsv()">
+      <app-bz-icon name="download" [size]="15" />
+      <span>Export Directory</span>
+    </button>
+  </div>
+</header>
+
+<section class="ap-kpi-strip" aria-label="Directory summary">
+  <div class="ap-kpi-mini">
+    <span class="ap-kpi-mini__label">Matching Accounts</span>
+    <span class="ap-kpi-mini__value">{{ totalCount() }}</span>
+    <span class="ap-kpi-mini__meta">Filtered directory scope</span>
+  </div>
+  <div class="ap-kpi-mini">
+    <span class="ap-kpi-mini__label">Active in View</span>
+    <span class="ap-kpi-mini__value">{{ activeCount() }}</span>
+    <span class="ap-kpi-mini__meta">Permitted login sessions</span>
+  </div>
+  <div class="ap-kpi-mini">
+    <span class="ap-kpi-mini__label">Suspended in View</span>
+    <span class="ap-kpi-mini__value">{{ suspendedCount() }}</span>
+    <span class="ap-kpi-mini__meta">Token-revoked accounts</span>
+  </div>
+  <div class="ap-kpi-mini">
+    <span class="ap-kpi-mini__label">MFA Enrolled</span>
+    <span class="ap-kpi-mini__value">{{ mfaEnabledCount() }}</span>
+    <span class="ap-kpi-mini__meta">Authenticator active</span>
+  </div>
+</section>
+
+<nav class="ap-tabs" aria-label="Filter directory by role">
+  @for (tab of roleTabs; track tab.value) {
+    <button
+      type="button"
+      class="ap-tab"
+      [class.is-active]="roleFilter() === tab.value"
+      (click)="selectRole(tab.value)"
+    >
+      {{ tab.label }}
+    </button>
+  }
+</nav>
+
+<section class="ap-card ap-filter-bar" aria-label="User filters">
+  <div class="ap-search-box">
+    <app-bz-icon name="search" [size]="16" />
+    <input
+      type="search"
+      class="bz-input"
+      placeholder="Search name, email, organisation, or title..."
+      [ngModel]="searchQuery()"
+      (ngModelChange)="onSearchChange($event)"
+      aria-label="Search users"
+    />
+  </div>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="stateFilter()"
+    (ngModelChange)="onStateChange($event)"
+    aria-label="Filter by account state"
+  >
+    <option value="ALL">All Account States</option>
+    <option value="Active">Active</option>
+    <option value="Pending">Pending</option>
+    <option value="Suspended">Suspended</option>
+  </select>
+
+  @if (searchQuery() || roleFilter() !== 'ALL' || stateFilter() !== 'ALL') {
+    <button type="button" class="bz-btn bz-btn-ghost" (click)="clearFilters()">
+      Clear Filters
+    </button>
+  }
+</section>
+
+@if (errorMessage()) {
+  <div class="ap-alert-error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="loadUsers()">
+      Retry
+    </button>
+  </div>
+}
+
+<app-data-table
+  title="Registered Platform Accounts"
+  subtitle="Click View Profile to inspect token version, organisation verification snapshot, and restriction audit history."
+  [loading]="loading()"
+  [isEmpty]="users().length === 0"
+  emptyIcon="users"
+  emptyTitle="No matching users"
+  emptyDescription="Try switching the role tab or clearing your search query."
+  [page]="page()"
+  [pageSize]="pageSize"
+  [totalCount]="totalCount()"
+  (pageChange)="onPageChange($event)"
+>
+  <tr table-head>
+    <th>Account</th>
+    <th>Role</th>
+    <th>Organisation / Context</th>
+    <th>Account State</th>
+    <th>Security</th>
+    <th>Last Login</th>
+    <th class="usr-col-actions">Actions</th>
+  </tr>
+
+  @for (user of users(); track user.id) {
+    <tr table-body>
+      <td>
+        <div class="usr-identity">
+          <span [class]="avatarClass(user.accountCategory)">{{ userInitials(user.fullName) }}</span>
+          <div>
+            <div class="ap-cell-primary">
+              {{ user.fullName }}
+              @if (isSelfAccount(user.id)) {
+                <span class="usr-self-tag">You</span>
+              }
+            </div>
+            <div class="ap-cell-secondary">{{ user.email }}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <app-status-badge [state]="user.accountCategory" />
+      </td>
+      <td>
+        <div class="ap-cell-primary">{{ user.organisationName || 'Independent Owner' }}</div>
+        <div class="ap-cell-secondary">{{ user.titleLabel }}</div>
+      </td>
+      <td>
+        <app-status-badge [state]="user.accountState" />
+      </td>
+      <td>
+        <div class="usr-security-meta">
+          <span class="bz-mono">v{{ user.tokenVersion }}</span>
+          <span>·</span>
+          <span>{{ user.mfaEnabled ? 'MFA On' : 'No MFA' }}</span>
+        </div>
+      </td>
+      <td>
+        <span class="ap-cell-secondary">{{ user.lastLoginAt | date: 'dd MMM yyyy, HH:mm' }}</span>
+      </td>
+      <td>
+        <div class="ap-table-actions">
+          <button
+            type="button"
+            class="bz-btn bz-btn-secondary bz-btn-sm"
+            (click)="openUserProfile(user)"
+          >
+            <app-bz-icon name="eye" [size]="14" />
+            <span>Profile</span>
+          </button>
+
+          @if (user.accountState === 'Suspended') {
+            <button
+              type="button"
+              class="bz-btn bz-btn-success bz-btn-sm"
+              (click)="openReinstateModal(user)"
+            >
+              <app-bz-icon name="user-check" [size]="14" />
+              <span>Reinstate</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="bz-btn bz-btn-danger bz-btn-sm"
+              [disabled]="isSelfAccount(user.id)"
+              [title]="
+                isSelfAccount(user.id)
+                  ? 'Self-suspension is blocked by governance policy'
+                  : 'Suspend user account'
+              "
+              (click)="openSuspendModal(user)"
+            >
+              <app-bz-icon name="ban" [size]="14" />
+              <span>Suspend</span>
+            </button>
+          }
+        </div>
+      </td>
+    </tr>
+  }
+</app-data-table>
+
+@if (drawerOpen()) {
+  <div
+    class="ap-drawer-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-label="User governance profile"
+    (click)="closeDrawer()"
+  >
+    <aside class="ap-drawer" (click)="$event.stopPropagation()">
+      <header class="ap-drawer__header">
+        <div>
+          <h2 class="ap-drawer__title">
+            {{ selectedUser()?.fullName || 'Loading Account Profile...' }}
+          </h2>
+          <p class="ap-drawer__subtitle">
+            {{ selectedUser()?.email }} · {{ selectedUser()?.titleLabel }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="bz-btn bz-btn-ghost bz-btn-sm"
+          aria-label="Close profile drawer"
+          (click)="closeDrawer()"
+        >
+          <app-bz-icon name="x" [size]="16" />
+        </button>
+      </header>
+
+      <div class="ap-drawer__body">
+        @if (detailLoading()) {
+          <p class="ap-cell-secondary">Loading governance profile and restriction history...</p>
+        } @else if (selectedUser(); as detail) {
+          <div class="usr-drawer-badges">
+            <app-status-badge [state]="detail.accountCategory" />
+            <app-status-badge [state]="detail.accountState" />
+            <span class="ap-badge ap-badge--slate bz-mono">Token v{{ detail.tokenVersion }}</span>
+          </div>
+
+          <div class="ap-kv-grid">
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Phone</div>
+              <div class="ap-kv-item__value">{{ detail.phone }}</div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Locale / MFA</div>
+              <div class="ap-kv-item__value">
+                {{ detail.preferredLocale.toUpperCase() }} ·
+                {{ detail.mfaEnabled ? 'MFA Enabled' : 'Standard OIDC/Auth' }}
+              </div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Active Sessions</div>
+              <div class="ap-kv-item__value">{{ detail.activeSessionCount }}</div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Failed Logins</div>
+              <div class="ap-kv-item__value">{{ detail.failedLoginAttempts }}</div>
+            </div>
+          </div>
+
+          @if (detail.organisationSummary; as org) {
+            <section class="usr-drawer-section">
+              <h3 class="usr-drawer-section__title">Linked Legal Organisation</h3>
+              <div class="usr-org-card">
+                <div class="usr-org-card__top">
+                  <div>
+                    <div class="ap-cell-primary">{{ org.legalName }}</div>
+                    <div class="ap-cell-secondary">
+                      BRN {{ org.businessRegNo }} · CIDA {{ org.cidaGrade }} ·
+                      {{ org.locationSummary }}
+                    </div>
+                  </div>
+                  <app-status-badge [state]="org.verificationState" />
+                </div>
+                <p class="usr-org-card__note">
+                  Company verification state is governed independently from individual user account
+                  restrictions.
+                </p>
+              </div>
+            </section>
+          }
+
+          <section class="usr-drawer-section">
+            <h3 class="usr-drawer-section__title">Associated Projects (Metadata Only)</h3>
+            @if (detail.linkedProjects.length === 0) {
+              <p class="ap-cell-secondary">No associated projects recorded.</p>
+            } @else {
+              <div class="usr-pill-list">
+                @for (proj of detail.linkedProjects; track proj.projectId) {
+                  <div class="usr-project-pill">
+                    <div>
+                      <span class="bz-mono ap-cell-primary">{{ proj.referenceCode }}</span>
+                      <span class="ap-cell-secondary"> · {{ proj.title }} ({{ proj.district }})</span>
+                    </div>
+                    <app-status-badge [state]="proj.status" />
+                  </div>
+                }
+              </div>
+            }
+          </section>
+
+          <section class="usr-drawer-section">
+            <h3 class="usr-drawer-section__title">Restriction & Reinstatement Ledger</h3>
+            @if (detail.restrictionHistory.length === 0) {
+              <p class="ap-cell-secondary">Clean standing — no historical account restrictions.</p>
+            } @else {
+              <div class="usr-history-list">
+                @for (rec of detail.restrictionHistory; track rec.id) {
+                  <div class="usr-history-item">
+                    <div class="usr-history-item__top">
+                      <app-status-badge [state]="rec.newState" />
+                      <span class="ap-cell-secondary">
+                        {{ rec.timestamp | date: 'dd MMM yyyy, HH:mm' }}
+                      </span>
+                    </div>
+                    <p class="usr-history-item__reason">{{ rec.reason }}</p>
+                    <div class="ap-cell-secondary">
+                      By {{ rec.actingAdminName }}
+                      @if (rec.policyReference) {
+                        · Ref <span class="bz-mono">{{ rec.policyReference }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+
+      @if (selectedUser(); as detail) {
+        <footer class="ap-drawer__footer">
+          <button type="button" class="bz-btn bz-btn-secondary" (click)="closeDrawer()">
+            Close
+          </button>
+          @if (detail.accountState === 'Suspended') {
+            <button
+              type="button"
+              class="bz-btn bz-btn-success"
+              (click)="openReinstateModal(detail)"
+            >
+              Reinstate Account
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="bz-btn bz-btn-danger"
+              [disabled]="isSelfAccount(detail.id)"
+              (click)="openSuspendModal(detail)"
+            >
+              Suspend Account
+            </button>
+          }
+        </footer>
+      }
+    </aside>
+  </div>
+}
+
+<app-confirm-modal
+  [open]="sanctionModalMode() !== null"
+  [title]="
+    sanctionModalMode() === 'suspend'
+      ? 'Suspend User Account'
+      : 'Reinstate Suspended Account'
+  "
+  [message]="
+    sanctionModalMode() === 'suspend'
+      ? 'Suspending ' +
+        (sanctionTarget()?.fullName || '') +
+        ' increments tokenVersion, revokes active sessions, and blocks sign-in without altering company BRN/CIDA verification.'
+      : 'Reinstating ' +
+        (sanctionTarget()?.fullName || '') +
+        ' restores Active account access and resets failed login counters.'
+  "
+  [confirmLabel]="sanctionModalMode() === 'suspend' ? 'Confirm Suspension' : 'Reinstate Account'"
+  [variant]="sanctionModalMode() === 'suspend' ? 'danger' : 'primary'"
+  [loading]="sanctionSubmitting()"
+  [confirmDisabled]="sanctionModalInvalid()"
+  (confirmed)="confirmSanctionAction()"
+  (cancelled)="closeSanctionModal()"
+>
+  <div class="usr-modal-form">
+    @if (sanctionModalMode() === 'suspend') {
+      <div>
+        <label class="bz-label" for="suspend-policy-ref">Policy Reference *</label>
+        <select
+          id="suspend-policy-ref"
+          class="bz-select"
+          [ngModel]="sanctionPolicyRef()"
+          (ngModelChange)="sanctionPolicyRef.set($event)"
+        >
+          @for (pol of policyReferences; track pol) {
+            <option [value]="pol">{{ pol }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    <div>
+      <label class="bz-label" for="sanction-rationale">
+        Governance Rationale * (minimum 10 characters)
+      </label>
+      <textarea
+        id="sanction-rationale"
+        class="bz-textarea"
+        rows="3"
+        placeholder="Document verifiable audit reason for this account state transition..."
+        [ngModel]="sanctionReason()"
+        (ngModelChange)="sanctionReason.set($event)"
+      ></textarea>
+    </div>
+  </div>
+</app-confirm-modal>

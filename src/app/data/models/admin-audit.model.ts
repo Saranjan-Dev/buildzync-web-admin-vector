@@ -27,3 +27,14 @@ export interface AuditEventDetail extends AuditEvent {
   beforeAttributes: Record<string, string | number | boolean | null> | null;
   afterAttributes: Record<string, string | number | boolean | null> | null;
 }
+
+export interface AuditLogQuery {
+  tab?: AuditLogTab;
+  search?: string;
+  actorRole?: string | 'ALL';
+  outcome?: AuditOutcome | 'ALL';
+  fromDate?: string;
+  toDate?: string;
+  page?: number;
+  pageSize?: number;
+}

@@ -1,0 +1,330 @@
+<div class="dd-back-row">
+  <a routerLink="/admin/disputes" class="bz-btn bz-btn-ghost bz-btn-sm">
+    <app-bz-icon name="arrow-left" [size]="15" />
+    <span>Back to Disputes Queue</span>
+  </a>
+</div>
+
+@if (loading()) {
+  <section class="ap-card dd-loading">
+    <p class="ap-cell-secondary">Loading dispute docket, evidence manifest, and timeline...</p>
+  </section>
+} @else if (errorMessage()) {
+  <section class="ap-card">
+    <app-empty-state
+      icon="alert-triangle"
+      title="Unable to Load Dispute Docket"
+      [description]="errorMessage() || 'Unexpected error loading dispute details.'"
+    />
+  </section>
+} @else if (caseDetail(); as detail) {
+  <header class="ap-page-header">
+    <div>
+      <div class="ap-breadcrumb">
+        <span>Disputes</span>
+        <span>/</span>
+        <span class="bz-mono">{{ detail.caseRef }}</span>
+      </div>
+      <h1 class="ap-page-title">{{ detail.projectTitle }}</h1>
+      <p class="ap-page-subtitle">
+        <span class="bz-mono">{{ detail.projectRef }}</span> · {{ detail.district }} ·
+        {{ detail.ownerAlias }} vs {{ detail.contractorOrgName }}
+      </p>
+    </div>
+
+    <div class="dd-badges">
+      <app-status-badge [state]="detail.category" />
+      <app-status-badge [state]="detail.severity" />
+      <app-status-badge [state]="detail.status" />
+      <span class="ap-badge ap-badge--slate bz-mono">v{{ detail.version }}</span>
+    </div>
+  </header>
+
+  <div class="ap-banner ap-banner--amber" role="note">
+    <app-bz-icon name="lock" [size]="18" />
+    <span>{{ detail.privacyNotice }}</span>
+  </div>
+
+  <div class="dd-grid">
+    <div class="dd-main-col">
+      <section class="ap-card dd-card">
+        <h2 class="ap-section-title">Escalation Statement & Parties' Submissions</h2>
+        <div class="ap-kv-grid">
+          <div class="ap-kv-item">
+            <div class="ap-kv-item__label">Raised By</div>
+            <div class="ap-kv-item__value">{{ detail.raisedByRole }}</div>
+          </div>
+          <div class="ap-kv-item">
+            <div class="ap-kv-item__label">Disputed Value</div>
+            <div class="ap-kv-item__value bz-mono">
+              @if (detail.disputedAmountLkr !== null) {
+                LKR {{ detail.disputedAmountLkr | number: '1.0-0' }}
+              } @else {
+                Non-Monetary / Closeout
+              }
+            </div>
+          </div>
+          <div class="ap-kv-item">
+            <div class="ap-kv-item__label">Escalated At</div>
+            <div class="ap-kv-item__value">{{ detail.escalatedAt | date: 'dd MMM yyyy, HH:mm' }}</div>
+          </div>
+          <div class="ap-kv-item">
+            <div class="ap-kv-item__label">SLA Deadline</div>
+            <div class="ap-kv-item__value">{{ detail.slaDueAt | date: 'dd MMM yyyy, HH:mm' }}</div>
+          </div>
+        </div>
+
+        <div class="dd-statement">
+          <h3 class="dd-subhead">Formal Escalation Statement</h3>
+          <p class="dd-body-text">{{ detail.formalStatement }}</p>
+        </div>
+
+        @if (detail.respondentReply) {
+          <div class="dd-statement">
+            <h3 class="dd-subhead">Respondent Submission</h3>
+            <p class="dd-body-text">{{ detail.respondentReply }}</p>
+          </div>
+        }
+      </section>
+
+      <section class="ap-card dd-card">
+        <div class="dd-card-head">
+          <h2 class="ap-section-title">Submitted Evidence Manifest ({{ detail.evidence.length }})</h2>
+          <span class="ap-cell-secondary">Published & hashed records only</span>
+        </div>
+
+        <div class="dd-evidence-list">
+          @for (item of detail.evidence; track item.id) {
+            <div class="dd-evidence-item">
+              <div class="dd-evidence-item__top">
+                <div>
+                  <div class="ap-cell-primary">{{ item.title }}</div>
+                  <div class="ap-cell-secondary">
+                    {{ item.artifactType }} · {{ item.versionTag }} · {{ item.sizeLabel }} ·
+                    SHA-256 <span class="bz-mono">{{ item.sha256Short }}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="bz-btn bz-btn-secondary bz-btn-sm"
+                  (click)="toggleEvidencePreview(item)"
+                >
+                  <app-bz-icon name="eye" [size]="14" />
+                  <span>{{ previewEvidence()?.id === item.id ? 'Hide' : 'Inspect' }}</span>
+                </button>
+              </div>
+
+              @if (previewEvidence()?.id === item.id) {
+                <div class="dd-evidence-preview">
+                  <div class="ap-cell-secondary">
+                    Submitted by {{ item.submittedByRole }} on
+                    {{ item.submittedAt | date: 'dd MMM yyyy, HH:mm' }}
+                  </div>
+                  <p class="dd-body-text">{{ item.previewSummary }}</p>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="ap-card dd-card">
+        <h2 class="ap-section-title">Dispute Audit Timeline</h2>
+        <div class="dd-timeline">
+          @for (entry of detail.timeline; track entry.id) {
+            <div class="dd-timeline-item">
+              <div class="dd-timeline-item__top">
+                <span class="ap-cell-primary">{{ entry.action }}</span>
+                <span class="ap-cell-secondary">
+                  {{ entry.timestamp | date: 'dd MMM yyyy, HH:mm' }}
+                </span>
+              </div>
+              <p class="dd-body-text">{{ entry.note }}</p>
+              <div class="ap-cell-secondary">{{ entry.actorName }} ({{ entry.actorRole }})</div>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <aside class="dd-side-col">
+      @if (detail.ruling; as ruling) {
+        <section class="ap-card dd-card dd-ruling-recorded">
+          <div class="dd-card-head">
+            <h2 class="ap-section-title">Recorded Governance Ruling</h2>
+            <app-status-badge [state]="detail.status" />
+          </div>
+          <div class="ap-kv-grid">
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Disposition</div>
+              <div class="ap-kv-item__value">{{ ruling.disposition }}</div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Policy Ref</div>
+              <div class="ap-kv-item__value bz-mono">{{ ruling.policyRef }}</div>
+            </div>
+          </div>
+          <div class="dd-statement">
+            <h3 class="dd-subhead">Directive Summary</h3>
+            <p class="dd-body-text">{{ ruling.directiveSummary }}</p>
+          </div>
+          <div class="dd-statement">
+            <h3 class="dd-subhead">Adjudication Rationale</h3>
+            <p class="dd-body-text">{{ ruling.rationale }}</p>
+          </div>
+          <div class="ap-cell-secondary">
+            Ruled by {{ ruling.ruledByAdmin }} on
+            {{ ruling.ruledAt | date: 'dd MMM yyyy, HH:mm' }}
+          </div>
+
+          @if (canCloseCase()) {
+            <button
+              type="button"
+              class="bz-btn bz-btn-secondary"
+              (click)="openStatusModal('Closed')"
+            >
+              Archive / Close Docket
+            </button>
+          }
+        </section>
+      } @else if (canIssueRuling()) {
+        <section class="ap-card dd-card">
+          <h2 class="ap-section-title">Case Triage Actions</h2>
+          <div class="dd-triage-btns">
+            @if (detail.status !== 'UnderReview') {
+              <button
+                type="button"
+                class="bz-btn bz-btn-secondary"
+                (click)="openStatusModal('UnderReview')"
+              >
+                Mark Under Review
+              </button>
+            }
+            <button
+              type="button"
+              class="bz-btn bz-btn-secondary"
+              (click)="openStatusModal('EvidenceRequested')"
+            >
+              Request Additional Evidence
+            </button>
+          </div>
+        </section>
+
+        <section class="ap-card dd-card">
+          <h2 class="ap-section-title">Issue Administrative Ruling</h2>
+          <p class="ap-cell-secondary">
+            Ruling records an immutable governance directive (optimistic lock v{{ detail.version }}).
+            Settlement remains external.
+          </p>
+
+          <div class="dd-form">
+            <div>
+              <label class="bz-label" for="ruling-disposition">Disposition *</label>
+              <select
+                id="ruling-disposition"
+                class="bz-select"
+                [ngModel]="rulingDisposition()"
+                (ngModelChange)="rulingDisposition.set($event)"
+              >
+                @for (opt of dispositionOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="bz-label" for="ruling-policy">Policy Reference *</label>
+              <input
+                id="ruling-policy"
+                type="text"
+                class="bz-input bz-mono"
+                [ngModel]="rulingPolicyRef()"
+                (ngModelChange)="rulingPolicyRef.set($event)"
+              />
+            </div>
+
+            <div>
+              <label class="bz-label" for="ruling-directive">
+                Directive Summary * (min 10 chars)
+              </label>
+              <input
+                id="ruling-directive"
+                type="text"
+                class="bz-input"
+                placeholder="Concise directive for Owner and Contractor PM..."
+                [ngModel]="rulingDirective()"
+                (ngModelChange)="rulingDirective.set($event)"
+              />
+            </div>
+
+            <div>
+              <label class="bz-label" for="ruling-rationale">
+                Adjudication Rationale * (min 15 chars)
+              </label>
+              <textarea
+                id="ruling-rationale"
+                class="bz-textarea"
+                rows="4"
+                placeholder="Cite inspected evidence artifacts, agreement gates, and governance rationale..."
+                [ngModel]="rulingRationale()"
+                (ngModelChange)="rulingRationale.set($event)"
+              ></textarea>
+            </div>
+
+            <button
+              type="button"
+              class="bz-btn bz-btn-primary"
+              [disabled]="rulingFormInvalid()"
+              (click)="openRulingModal()"
+            >
+              <app-bz-icon name="scale" [size]="15" />
+              <span>Record Governance Ruling</span>
+            </button>
+          </div>
+        </section>
+      }
+    </aside>
+  </div>
+
+  <app-confirm-modal
+    [open]="statusActionMode() !== null"
+    [title]="'Transition Dispute Status to ' + (statusActionMode() || '')"
+    message="Provide an auditable triage note for this workflow status transition."
+    confirmLabel="Confirm Status Update"
+    [loading]="statusSubmitting()"
+    [confirmDisabled]="statusNote().trim().length < 8"
+    (confirmed)="confirmStatusUpdate()"
+    (cancelled)="closeStatusModal()"
+  >
+    <label class="bz-label" for="status-note">Audit Note * (min 8 characters)</label>
+    <textarea
+      id="status-note"
+      class="bz-textarea"
+      rows="3"
+      placeholder="Specify evidence requested or review findings..."
+      [ngModel]="statusNote()"
+      (ngModelChange)="statusNote.set($event)"
+    ></textarea>
+  </app-confirm-modal>
+
+  <app-confirm-modal
+    [open]="rulingModalOpen()"
+    title="Confirm Administrative Governance Ruling"
+    [message]="
+      'Confirm recording ' +
+      rulingDisposition() +
+      ' under ' +
+      rulingPolicyRef() +
+      ' for docket ' +
+      detail.caseRef +
+      ' (expected version v' +
+      detail.version +
+      ')? This ruling is logged to the immutable audit ledger.'
+    "
+    confirmLabel="Publish Ruling"
+    variant="warning"
+    [loading]="rulingSubmitting()"
+    (confirmed)="confirmRuling()"
+    (cancelled)="closeRulingModal()"
+  />
+}

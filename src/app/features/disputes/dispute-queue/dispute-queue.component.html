@@ -1,0 +1,205 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>Disputes & Escalations</span>
+    </div>
+    <h1 class="ap-page-title">Disputes & Escalations Queue</h1>
+    <p class="ap-page-subtitle">
+      Adjudicate escalated Claims, Variation deltas, and Handover returns using published evidence
+      manifests. Rulings record governance directives without automated funds movement.
+    </p>
+  </div>
+
+  <button type="button" class="bz-btn bz-btn-secondary" (click)="loadDisputes()">
+    <app-bz-icon name="refresh" [size]="15" />
+    <span>Refresh Queue</span>
+  </button>
+</header>
+
+<section class="ap-kpi-strip" aria-label="Dispute queue counts">
+  <button
+    type="button"
+    class="ap-kpi-mini ap-kpi-mini--clickable"
+    [class.is-active]="statusFilter() === 'ALL'"
+    (click)="onStatusChange('ALL')"
+  >
+    <span class="ap-kpi-mini__label">Total Matching Cases</span>
+    <span class="ap-kpi-mini__value">{{ totalCount() }}</span>
+    <span class="ap-kpi-mini__meta">All escalation categories</span>
+  </button>
+
+  <button
+    type="button"
+    class="ap-kpi-mini ap-kpi-mini--clickable"
+    [class.is-active]="statusFilter() === 'Escalated'"
+    (click)="onStatusChange('Escalated')"
+  >
+    <span class="ap-kpi-mini__label">New Escalations</span>
+    <span class="ap-kpi-mini__value">{{ escalatedCount() }}</span>
+    <span class="ap-kpi-mini__meta">Awaiting admin triage</span>
+  </button>
+
+  <button
+    type="button"
+    class="ap-kpi-mini ap-kpi-mini--clickable"
+    [class.is-active]="statusFilter() === 'UnderReview'"
+    (click)="onStatusChange('UnderReview')"
+  >
+    <span class="ap-kpi-mini__label">Active Investigation</span>
+    <span class="ap-kpi-mini__value">{{ activeReviewCount() }}</span>
+    <span class="ap-kpi-mini__meta">Under review / evidence req.</span>
+  </button>
+
+  <button
+    type="button"
+    class="ap-kpi-mini ap-kpi-mini--clickable"
+    [class.is-active]="statusFilter() === 'Resolved'"
+    (click)="onStatusChange('Resolved')"
+  >
+    <span class="ap-kpi-mini__label">Ruled / Closed</span>
+    <span class="ap-kpi-mini__value">{{ resolvedCount() }}</span>
+    <span class="ap-kpi-mini__meta">Audited governance rulings</span>
+  </button>
+</section>
+
+<section class="ap-card ap-filter-bar" aria-label="Dispute filters">
+  <div class="ap-search-box">
+    <app-bz-icon name="search" [size]="16" />
+    <input
+      type="search"
+      class="bz-input"
+      placeholder="Search case ref, project ref, firm, or issue summary..."
+      [ngModel]="searchQuery()"
+      (ngModelChange)="onSearchChange($event)"
+      aria-label="Search disputes"
+    />
+  </div>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="categoryFilter()"
+    (ngModelChange)="onCategoryChange($event)"
+    aria-label="Filter by category"
+  >
+    <option value="ALL">All Categories</option>
+    <option value="Claim">Claims</option>
+    <option value="Variation">Variations</option>
+    <option value="Handover">Handovers</option>
+  </select>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="statusFilter()"
+    (ngModelChange)="onStatusChange($event)"
+    aria-label="Filter by dispute status"
+  >
+    <option value="ALL">All Statuses</option>
+    <option value="Escalated">Escalated</option>
+    <option value="UnderReview">Under Review</option>
+    <option value="EvidenceRequested">Evidence Requested</option>
+    <option value="Resolved">Resolved</option>
+    <option value="Dismissed">Dismissed</option>
+    <option value="Closed">Closed</option>
+  </select>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="severityFilter()"
+    (ngModelChange)="onSeverityChange($event)"
+    aria-label="Filter by severity"
+  >
+    <option value="ALL">All Severities</option>
+    <option value="Critical">Critical</option>
+    <option value="High">High</option>
+    <option value="Medium">Medium</option>
+  </select>
+
+  @if (hasActiveFilters()) {
+    <button type="button" class="bz-btn bz-btn-ghost" (click)="clearFilters()">
+      Clear Filters
+    </button>
+  }
+</section>
+
+@if (errorMessage()) {
+  <div class="ap-alert-error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="loadDisputes()">
+      Retry
+    </button>
+  </div>
+}
+
+<app-data-table
+  title="Escalation Dockets"
+  subtitle="Select Review Case to inspect versioned evidence artifacts and record an administrative ruling."
+  [loading]="loading()"
+  [isEmpty]="disputes().length === 0"
+  emptyIcon="scale"
+  emptyTitle="No disputes match filters"
+  emptyDescription="All escalated claims, variations, and handover disputes are clear for the selected criteria."
+  [page]="page()"
+  [pageSize]="pageSize"
+  [totalCount]="totalCount()"
+  (pageChange)="onPageChange($event)"
+>
+  <tr table-head>
+    <th>Case Ref</th>
+    <th>Project & Parties</th>
+    <th>Category</th>
+    <th>Severity</th>
+    <th>Disputed Value</th>
+    <th>SLA Due</th>
+    <th>Status</th>
+    <th class="dsp-col-actions">Action</th>
+  </tr>
+
+  @for (item of disputes(); track item.id) {
+    <tr table-body>
+      <td>
+        <div class="bz-mono ap-cell-primary">{{ item.caseRef }}</div>
+        <div class="ap-cell-secondary">v{{ item.version }} · {{ item.raisedByRole }}</div>
+      </td>
+      <td>
+        <div class="ap-cell-primary">{{ item.projectTitle }}</div>
+        <div class="ap-cell-secondary">
+          <span class="bz-mono">{{ item.projectRef }}</span> · {{ item.ownerAlias }} vs
+          {{ item.contractorOrgName }}
+        </div>
+        <div class="dsp-summary-line">{{ item.summary }}</div>
+      </td>
+      <td>
+        <app-status-badge [state]="item.category" />
+      </td>
+      <td>
+        <app-status-badge [state]="item.severity" />
+      </td>
+      <td>
+        @if (item.disputedAmountLkr !== null) {
+          <span class="bz-mono ap-cell-primary">LKR {{ item.disputedAmountLkr | number: '1.0-0' }}</span>
+        } @else {
+          <span class="ap-cell-secondary">Non-monetary</span>
+        }
+      </td>
+      <td>
+        <span class="ap-cell-secondary">{{ item.slaDueAt | date: 'dd MMM yyyy' }}</span>
+      </td>
+      <td>
+        <app-status-badge [state]="item.status" />
+      </td>
+      <td>
+        <div class="ap-table-actions">
+          <a
+            class="bz-btn bz-btn-primary bz-btn-sm"
+            [routerLink]="['/admin/disputes', item.id]"
+          >
+            <app-bz-icon name="scale" [size]="14" />
+            <span>Review Case</span>
+          </a>
+        </div>
+      </td>
+    </tr>
+  }
+</app-data-table>

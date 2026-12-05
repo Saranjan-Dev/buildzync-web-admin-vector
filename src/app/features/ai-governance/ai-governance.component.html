@@ -1,0 +1,448 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>AI & RAG Governance</span>
+    </div>
+    <h1 class="ap-page-title">AI & RAG Governance Console</h1>
+    <p class="ap-page-subtitle">
+      Monitor pgvector RAG index health, token budgets, and server-authoritative kill-switches across
+      all 14 BuildZync AI capabilities.
+    </p>
+  </div>
+
+  <div class="aig-header-actions">
+    <button type="button" class="bz-btn bz-btn-secondary" (click)="loadSnapshot()">
+      <app-bz-icon name="refresh" [size]="15" />
+      <span>Refresh Telemetry</span>
+    </button>
+
+    @if (snapshot(); as snap) {
+      <button
+        type="button"
+        [class]="
+          snap.summary.globalKillSwitchActive ? 'bz-btn bz-btn-success' : 'bz-btn bz-btn-danger'
+        "
+        (click)="openKillSwitchModal()"
+      >
+        <app-bz-icon name="power" [size]="15" />
+        <span>
+          {{
+            snap.summary.globalKillSwitchActive
+              ? 'Resume Global AI Gateway'
+              : 'Emergency Global Kill-Switch'
+          }}
+        </span>
+      </button>
+    }
+  </div>
+</header>
+
+@if (snapshot()?.summary?.globalKillSwitchActive) {
+  <div class="ap-banner ap-banner--red" role="alert">
+    <app-bz-icon name="alert-triangle" [size]="18" />
+    <div>
+      <strong>GLOBAL AI KILL-SWITCH ACTIVE:</strong> All 14 AI Gateway inference endpoints are
+      currently halted. Owners, Contractors, and Supervisors receive safe fallback messages until
+      resumed.
+    </div>
+  </div>
+}
+
+<div class="ap-banner ap-banner--amber" role="note">
+  <app-bz-icon name="lock" [size]="18" />
+  <span>
+    {{
+      snapshot()?.tenantPrivacyNotice ||
+        'Strict Tenant AI Isolation Enforced: Platform Admin monitors aggregate pgvector health and kill-switches only. Contractor private AI Knowledge Vault documents remain unreadable.'
+    }}
+  </span>
+</div>
+
+@if (errorMessage()) {
+  <div class="ap-alert-error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="loadSnapshot()">
+      Retry
+    </button>
+  </div>
+}
+
+@if (loading()) {
+  <section class="ap-card aig-loading">
+    <p class="ap-cell-secondary">Loading pgvector index metrics and AI gateway telemetry...</p>
+  </section>
+} @else if (snapshot(); as snap) {
+  <section class="ap-kpi-strip" aria-label="AI usage metrics">
+    <div class="ap-kpi-mini">
+      <span class="ap-kpi-mini__label">Monthly Token Budget</span>
+      <span class="ap-kpi-mini__value">{{ tokenUtilizationPct() }}%</span>
+      <div class="aig-progress">
+        <div class="aig-progress__fill" [style.width.%]="tokenUtilizationPct()"></div>
+      </div>
+      <span class="ap-kpi-mini__meta bz-mono">
+        {{ snap.summary.consumedTokensMonth | number: '1.0-0' }} /
+        {{ snap.summary.monthlyTokenBudget | number: '1.0-0' }}
+      </span>
+    </div>
+
+    <div class="ap-kpi-mini">
+      <span class="ap-kpi-mini__label">Active Tenant Vaults</span>
+      <span class="ap-kpi-mini__value">{{ snap.summary.activeTenantVaults }}</span>
+      <span class="ap-kpi-mini__meta">Org-isolated pgvector namespaces</span>
+    </div>
+
+    <div class="ap-kpi-mini">
+      <span class="ap-kpi-mini__label">30d AI Jobs & Acceptance</span>
+      <span class="ap-kpi-mini__value">{{ snap.summary.totalAiJobs30d | number: '1.0-0' }}</span>
+      <span class="ap-kpi-mini__meta">
+        {{ snap.summary.humanAcceptanceRatePct }}% human-review accepted
+      </span>
+    </div>
+
+    <div class="ap-kpi-mini">
+      <span class="ap-kpi-mini__label">P95 Latency & Guardrails</span>
+      <span class="ap-kpi-mini__value">{{ snap.summary.p95LatencyMs }} ms</span>
+      <span class="ap-kpi-mini__meta">
+        {{ snap.summary.guardrailBlocks30d }} schema/safety blocks ·
+        {{ enabledFeaturesCount() }}/14 active
+      </span>
+    </div>
+  </section>
+
+  <section class="ap-card aig-chart-card">
+    <div class="aig-section-head">
+      <div>
+        <h2 class="ap-section-title">Token Consumption & Guardrail Telemetry (6 Months)</h2>
+        <p class="ap-cell-secondary">
+          Prompt, completion, and RAG embedding token volumes processed via the C# AI Gateway.
+        </p>
+      </div>
+      <div class="aig-legend">
+        <span><i class="aig-dot aig-dot--prompt"></i> Prompt</span>
+        <span><i class="aig-dot aig-dot--completion"></i> Completion</span>
+        <span><i class="aig-dot aig-dot--embedding"></i> Embedding</span>
+      </div>
+    </div>
+
+    <div class="aig-chart-wrap">
+      <svg viewBox="0 0 520 205" class="aig-svg" role="img" aria-label="Monthly AI token usage chart">
+        <line x1="28" y1="162" x2="500" y2="162" stroke="#E2E8F0" stroke-width="1" />
+        @for (bar of usageChartBars(); track bar.label) {
+          <g>
+            <rect
+              [attr.x]="bar.x"
+              [attr.y]="bar.promptY"
+              [attr.width]="bar.width"
+              [attr.height]="bar.promptH"
+              fill="#0B132B"
+              rx="2"
+            />
+            <rect
+              [attr.x]="bar.x"
+              [attr.y]="bar.completionY"
+              [attr.width]="bar.width"
+              [attr.height]="bar.completionH"
+              fill="#FF7A00"
+              rx="2"
+            />
+            <rect
+              [attr.x]="bar.x"
+              [attr.y]="bar.embeddingY"
+              [attr.width]="bar.width"
+              [attr.height]="bar.embeddingH"
+              fill="#00A8FF"
+              rx="2"
+            />
+            <text
+              [attr.x]="bar.x + bar.width / 2"
+              [attr.y]="bar.embeddingY - 6"
+              text-anchor="middle"
+              font-size="10"
+              font-weight="700"
+              fill="#334155"
+            >
+              {{ bar.totalMillions }}M
+            </text>
+            <text
+              [attr.x]="bar.x + bar.width / 2"
+              y="180"
+              text-anchor="middle"
+              font-size="11"
+              font-weight="600"
+              fill="#475569"
+            >
+              {{ bar.label }}
+            </text>
+            <text
+              [attr.x]="bar.x + bar.width / 2"
+              y="195"
+              text-anchor="middle"
+              font-size="9.5"
+              fill="#64748B"
+            >
+              \${{ bar.costUsd }} · {{ bar.blocked }} blk
+            </text>
+          </g>
+        }
+      </svg>
+    </div>
+  </section>
+
+  <div class="aig-table-spacer">
+    <app-data-table
+      title="PostgreSQL / pgvector RAG Index Health"
+      subtitle="Aggregate vector index diagnostics and file_deletion_jobs purge queue monitoring (zero document content exposure)."
+      [isEmpty]="snap.ragIndexes.length === 0"
+      [totalCount]="snap.ragIndexes.length"
+      [pageSize]="20"
+    >
+      <tr table-head>
+        <th>Collection</th>
+        <th>Embedding & Dim</th>
+        <th>Docs / Chunks</th>
+        <th>Pending Purges</th>
+        <th>Avg Latency</th>
+        <th>Isolation</th>
+        <th>Health</th>
+        <th class="aig-col-actions">Action</th>
+      </tr>
+
+      @for (idx of snap.ragIndexes; track idx.id) {
+        <tr table-body>
+          <td>
+            <div class="bz-mono ap-cell-primary">{{ idx.collectionName }}</div>
+            <div class="ap-cell-secondary">{{ idx.scopeLabel }}</div>
+          </td>
+          <td>
+            <div>{{ idx.embeddingModel }}</div>
+            <div class="ap-cell-secondary bz-mono">{{ idx.vectorDimension }}d</div>
+          </td>
+          <td class="bz-mono">
+            {{ idx.documentCount | number: '1.0-0' }} docs ·
+            {{ idx.chunkCount | number: '1.0-0' }} chunks
+          </td>
+          <td>
+            <span [class]="idx.pendingPurgeJobs > 0 ? 'aig-warn-text' : 'ap-cell-secondary'">
+              {{ idx.pendingPurgeJobs }} job(s)
+            </span>
+          </td>
+          <td class="bz-mono">{{ idx.avgQueryLatencyMs }} ms</td>
+          <td>
+            <app-status-badge
+              [state]="idx.tenantIsolationVerified ? 'Enforced' : 'Restricted'"
+              [customLabel]="idx.tenantIsolationVerified ? 'Tenant Isolated' : 'Check Isolation'"
+            />
+          </td>
+          <td>
+            <app-status-badge [state]="idx.healthStatus" />
+          </td>
+          <td>
+            <div class="ap-table-actions">
+              <button
+                type="button"
+                class="bz-btn bz-btn-secondary bz-btn-sm"
+                [disabled]="reindexingId() === idx.id"
+                (click)="triggerReindex(idx.id)"
+              >
+                <app-bz-icon name="refresh" [size]="14" />
+                <span>{{ reindexingId() === idx.id ? 'Reindexing...' : 'Reindex' }}</span>
+              </button>
+            </div>
+          </td>
+        </tr>
+      }
+    </app-data-table>
+  </div>
+
+  <section class="ap-card ap-filter-bar" aria-label="Filter 14 AI capabilities">
+    <div class="ap-search-box">
+      <app-bz-icon name="search" [size]="16" />
+      <input
+        type="search"
+        class="bz-input"
+        placeholder="Filter AI-01..AI-14 by code, capability name, screen, or route..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        aria-label="Filter AI capabilities"
+      />
+    </div>
+
+    <select
+      class="bz-select ap-filter-select"
+      [ngModel]="scopeFilter()"
+      (ngModelChange)="scopeFilter.set($event)"
+      aria-label="Filter by actor scope"
+    >
+      <option value="ALL">All Scopes</option>
+      <option value="Owner">Owner</option>
+      <option value="Contractor">Contractor</option>
+      <option value="Supervisor">Supervisor</option>
+      <option value="CrossApp">Cross-App</option>
+    </select>
+
+    <select
+      class="bz-select ap-filter-select"
+      [ngModel]="gateFilter()"
+      (ngModelChange)="gateFilter.set($event)"
+      aria-label="Filter by release gate"
+    >
+      <option value="ALL">All Release Gates</option>
+      <option value="Production">Production</option>
+      <option value="Beta">Beta</option>
+      <option value="ConditionalGated">Conditional Gated (AI-12..14)</option>
+    </select>
+  </section>
+
+  <app-data-table
+    title="All 14 BuildZync AI Capabilities & Kill-Switches"
+    subtitle="Human-review advisory gate enforced on every capability. Toggle switches persist server-authoritative rollout state."
+    [isEmpty]="filteredFeatures().length === 0"
+    emptyIcon="cpu"
+    emptyTitle="No AI capabilities match filter"
+    [totalCount]="filteredFeatures().length"
+    [pageSize]="20"
+  >
+    <tr table-head>
+      <th>Capability</th>
+      <th>Scope & Entry</th>
+      <th>Release Gate</th>
+      <th>30d Tokens / Rate</th>
+      <th>Status</th>
+      <th class="aig-col-actions">Kill-Switch</th>
+    </tr>
+
+    @for (feat of filteredFeatures(); track feat.code) {
+      <tr table-body>
+        <td>
+          <div class="ap-cell-primary">
+            <span class="bz-mono aig-code-pill">{{ feat.code }}</span>
+            {{ feat.name }}
+          </div>
+          <div class="aig-desc">{{ feat.description }}</div>
+        </td>
+        <td>
+          <div class="aig-scope-row">
+            <app-status-badge [state]="feat.scope" />
+            <span class="ap-cell-secondary bz-mono">{{ feat.targetScreens }}</span>
+          </div>
+          <div class="ap-cell-secondary bz-mono">{{ feat.apiEntryPoint }}</div>
+        </td>
+        <td>
+          <app-status-badge [state]="feat.releaseGate" />
+        </td>
+        <td>
+          <div class="bz-mono ap-cell-primary">{{ feat.monthlyTokensUsed | number: '1.0-0' }}</div>
+          <div class="ap-cell-secondary">{{ feat.rateLimitPerHour }} req/hr cap</div>
+        </td>
+        <td>
+          <app-status-badge
+            [state]="
+              snap.summary.globalKillSwitchActive
+                ? 'KillSwitchActive'
+                : feat.enabled
+                  ? 'Enabled'
+                  : 'Disabled'
+            "
+            [customLabel]="
+              snap.summary.globalKillSwitchActive
+                ? 'Halted (Global)'
+                : feat.enabled
+                  ? 'Active'
+                  : 'Killed'
+            "
+          />
+          <div class="ap-cell-secondary">
+            v{{ feat.version }} · {{ feat.updatedAt | date: 'dd MMM' }}
+          </div>
+        </td>
+        <td>
+          <div class="ap-table-actions">
+            <button
+              type="button"
+              class="ap-switch"
+              [class.is-on]="feat.enabled"
+              role="switch"
+              [attr.aria-checked]="feat.enabled"
+              [attr.aria-label]="'Toggle ' + feat.name"
+              (click)="openFeatureToggleModal(feat)"
+            >
+              <span class="ap-switch__track"><span class="ap-switch__thumb"></span></span>
+            </button>
+          </div>
+        </td>
+      </tr>
+    }
+  </app-data-table>
+}
+
+<app-confirm-modal
+  [open]="pendingFeature() !== null"
+  [title]="
+    (pendingFeature()?.enabled ? 'Disable ' : 'Enable ') + (pendingFeature()?.code || '') + ' AI Capability'
+  "
+  [message]="
+    pendingFeature()?.releaseGate === 'ConditionalGated' && !pendingFeature()?.enabled
+      ? 'WARNING: ' +
+        (pendingFeature()?.name || '') +
+        ' is marked ConditionalGated pending UI & policy sign-off. Confirm audit justification before enabling.'
+      : 'Confirm toggling ' +
+        (pendingFeature()?.name || '') +
+        ' (' +
+        (pendingFeature()?.apiEntryPoint || '') +
+        ').'
+  "
+  [confirmLabel]="pendingFeature()?.enabled ? 'Disable Capability' : 'Enable Capability'"
+  [variant]="pendingFeature()?.enabled ? 'danger' : 'warning'"
+  [loading]="featureSubmitting()"
+  [confirmDisabled]="featureToggleReason().trim().length < 8"
+  (confirmed)="confirmFeatureToggle()"
+  (cancelled)="closeFeatureToggleModal()"
+>
+  <label class="bz-label" for="ai-toggle-reason">
+    Governance Audit Reason * (minimum 8 characters)
+  </label>
+  <textarea
+    id="ai-toggle-reason"
+    class="bz-textarea"
+    rows="3"
+    placeholder="Document incident ticket, quota cap, or sign-off approval reference..."
+    [ngModel]="featureToggleReason()"
+    (ngModelChange)="featureToggleReason.set($event)"
+  ></textarea>
+</app-confirm-modal>
+
+<app-confirm-modal
+  [open]="killSwitchModalOpen()"
+  [title]="
+    snapshot()?.summary?.globalKillSwitchActive
+      ? 'Resume Global AI Gateway'
+      : 'Engage Emergency Global AI Kill-Switch'
+  "
+  [message]="
+    snapshot()?.summary?.globalKillSwitchActive
+      ? 'Resuming restores inference across all enabled AI capabilities.'
+      : 'Immediately halts all 14 AI Gateway endpoints across Owner, Contractor, and Supervisor clients.'
+  "
+  [confirmLabel]="
+    snapshot()?.summary?.globalKillSwitchActive ? 'Resume Gateway' : 'Halt All AI Endpoints'
+  "
+  [variant]="snapshot()?.summary?.globalKillSwitchActive ? 'primary' : 'danger'"
+  [loading]="killSwitchSubmitting()"
+  [confirmDisabled]="killSwitchReason().trim().length < 8"
+  (confirmed)="confirmGlobalKillSwitch()"
+  (cancelled)="closeKillSwitchModal()"
+>
+  <label class="bz-label" for="global-kill-reason">
+    Incident / Authorization Reason * (minimum 8 characters)
+  </label>
+  <textarea
+    id="global-kill-reason"
+    class="bz-textarea"
+    rows="3"
+    placeholder="Enter incident ID or maintenance authorization..."
+    [ngModel]="killSwitchReason()"
+    (ngModelChange)="killSwitchReason.set($event)"
+  ></textarea>
+</app-confirm-modal>

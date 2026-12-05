@@ -1,0 +1,245 @@
+<header class="ap-page-header">
+  <div>
+    <div class="ap-breadcrumb">
+      <span>Platform Admin</span>
+      <span>/</span>
+      <span>Audit Logs</span>
+    </div>
+    <h1 class="ap-page-title">Immutable System Audit Trail</h1>
+    <p class="ap-page-subtitle">
+      Append-only forensic ledger tracking governance rulings, MFA sign-ins, and tenant privacy
+      access denials with correlation IDs.
+    </p>
+  </div>
+
+  <div class="aud-header-actions">
+    <button type="button" class="bz-btn bz-btn-secondary" (click)="loadEvents()">
+      <app-bz-icon name="refresh" [size]="15" />
+      <span>Refresh</span>
+    </button>
+    <button type="button" class="bz-btn bz-btn-primary" (click)="exportAuditCsv()">
+      <app-bz-icon name="download" [size]="15" />
+      <span>Export Audit Log</span>
+    </button>
+  </div>
+</header>
+
+<nav class="ap-tabs" aria-label="Audit ledger categories">
+  @for (tab of ledgerTabs; track tab.value) {
+    <button
+      type="button"
+      class="ap-tab"
+      [class.is-active]="activeTab() === tab.value"
+      (click)="selectTab(tab.value)"
+    >
+      {{ tab.label }}
+    </button>
+  }
+</nav>
+
+<section class="ap-card ap-filter-bar" aria-label="Audit log filters">
+  <div class="ap-search-box">
+    <app-bz-icon name="search" [size]="16" />
+    <input
+      type="search"
+      class="bz-input"
+      placeholder="Search actor, action type, entity, record ID, or correlation ID..."
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchQuery.set($event); onFilterChange()"
+      aria-label="Search audit log"
+    />
+  </div>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="actorRoleFilter()"
+    (ngModelChange)="actorRoleFilter.set($event); onFilterChange()"
+    aria-label="Filter by actor role"
+  >
+    <option value="ALL">All Actor Roles</option>
+    <option value="PlatformAdmin">Platform Admin</option>
+    <option value="ContractorPM">Contractor PM</option>
+    <option value="ProjectOwner">Project Owner</option>
+  </select>
+
+  <select
+    class="bz-select ap-filter-select"
+    [ngModel]="outcomeFilter()"
+    (ngModelChange)="outcomeFilter.set($event); onFilterChange()"
+    aria-label="Filter by outcome"
+  >
+    <option value="ALL">All Outcomes</option>
+    <option value="Success">Success</option>
+    <option value="Denied">Denied</option>
+    <option value="Failed">Failed</option>
+  </select>
+
+  <input
+    type="date"
+    class="bz-input aud-date-input"
+    [ngModel]="fromDate()"
+    (ngModelChange)="fromDate.set($event); onFilterChange()"
+    aria-label="From date"
+  />
+
+  <input
+    type="date"
+    class="bz-input aud-date-input"
+    [ngModel]="toDate()"
+    (ngModelChange)="toDate.set($event); onFilterChange()"
+    aria-label="To date"
+  />
+
+  @if (hasActiveFilters()) {
+    <button type="button" class="bz-btn bz-btn-ghost" (click)="clearFilters()">Clear</button>
+  }
+</section>
+
+@if (errorMessage()) {
+  <div class="ap-alert-error" role="alert">
+    <span>{{ errorMessage() }}</span>
+    <button type="button" class="bz-btn bz-btn-secondary bz-btn-sm" (click)="loadEvents()">
+      Retry
+    </button>
+  </div>
+}
+
+<app-data-table
+  title="Chronological Audit Events"
+  subtitle="Records are read-only and tamper-evident. CSV exports automatically generate an audited export entry."
+  [loading]="loading()"
+  [isEmpty]="events().length === 0"
+  emptyIcon="file"
+  emptyTitle="No audit events found"
+  emptyDescription="No immutable ledger entries match your active filters."
+  [page]="page()"
+  [pageSize]="pageSize"
+  [totalCount]="totalCount()"
+  (pageChange)="onPageChange($event)"
+>
+  <tr table-head>
+    <th>Timestamp</th>
+    <th>Actor</th>
+    <th>Action & Correlation</th>
+    <th>Target Entity</th>
+    <th>Outcome</th>
+    <th class="aud-col-actions">Snapshot</th>
+  </tr>
+
+  @for (ev of events(); track ev.id) {
+    <tr table-body>
+      <td>
+        <span class="ap-cell-secondary bz-mono">
+          {{ ev.timestamp | date: 'dd MMM yyyy, HH:mm:ss' }}
+        </span>
+      </td>
+      <td>
+        <div class="ap-cell-primary">{{ ev.actorName }}</div>
+        <div class="ap-cell-secondary">{{ ev.actorRole }}</div>
+      </td>
+      <td>
+        <div class="bz-mono ap-cell-primary">{{ ev.actionType }}</div>
+        <div class="aud-details">{{ ev.details }}</div>
+        <div class="ap-cell-secondary bz-mono">{{ ev.correlationId }}</div>
+      </td>
+      <td>
+        <div class="ap-cell-primary">{{ ev.targetEntity }}</div>
+        <div class="ap-cell-secondary bz-mono">{{ ev.targetRecordId }}</div>
+      </td>
+      <td>
+        <app-status-badge [state]="ev.outcome" />
+      </td>
+      <td>
+        <div class="ap-table-actions">
+          <button
+            type="button"
+            class="bz-btn bz-btn-secondary bz-btn-sm"
+            (click)="inspectEvent(ev)"
+          >
+            <app-bz-icon name="eye" [size]="14" />
+            <span>Inspect</span>
+          </button>
+        </div>
+      </td>
+    </tr>
+  }
+</app-data-table>
+
+@if (drawerOpen()) {
+  <div
+    class="ap-drawer-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Audit event forensic snapshot"
+    (click)="closeDrawer()"
+  >
+    <aside class="ap-drawer" (click)="$event.stopPropagation()">
+      <header class="ap-drawer__header">
+        <div>
+          <h2 class="ap-drawer__title bz-mono">
+            {{ selectedEvent()?.actionType || 'Loading Event...' }}
+          </h2>
+          <p class="ap-drawer__subtitle bz-mono">{{ selectedEvent()?.correlationId }}</p>
+        </div>
+        <button
+          type="button"
+          class="bz-btn bz-btn-ghost bz-btn-sm"
+          aria-label="Close audit drawer"
+          (click)="closeDrawer()"
+        >
+          <app-bz-icon name="x" [size]="16" />
+        </button>
+      </header>
+
+      <div class="ap-drawer__body">
+        @if (detailLoading()) {
+          <p class="ap-cell-secondary">Loading redacted forensic state snapshots...</p>
+        } @else if (selectedEvent(); as detail) {
+          <div class="ap-kv-grid">
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Actor</div>
+              <div class="ap-kv-item__value">{{ detail.actorName }} ({{ detail.actorRole }})</div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Outcome</div>
+              <div class="ap-kv-item__value">
+                <app-status-badge [state]="detail.outcome" />
+              </div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Masked Originating IP</div>
+              <div class="ap-kv-item__value bz-mono">
+                {{ detail.originatingIpMasked || 'Unavailable' }}
+              </div>
+            </div>
+            <div class="ap-kv-item">
+              <div class="ap-kv-item__label">Target Record</div>
+              <div class="ap-kv-item__value bz-mono">
+                {{ detail.targetEntity }} · {{ detail.targetRecordId }}
+              </div>
+            </div>
+          </div>
+
+          <div class="aud-snapshot-section">
+            <h3 class="aud-snapshot-title">Event Summary</h3>
+            <p class="aud-snapshot-text">{{ detail.details }}</p>
+          </div>
+
+          <div class="aud-snapshot-section">
+            <h3 class="aud-snapshot-title">Before Attributes (Redacted)</h3>
+            <pre class="ap-code-block">{{ detail.beforeAttributes | json }}</pre>
+          </div>
+
+          <div class="aud-snapshot-section">
+            <h3 class="aud-snapshot-title">After Attributes (Redacted)</h3>
+            <pre class="ap-code-block">{{ detail.afterAttributes | json }}</pre>
+          </div>
+        }
+      </div>
+
+      <footer class="ap-drawer__footer">
+        <button type="button" class="bz-btn bz-btn-secondary" (click)="closeDrawer()">Close</button>
+      </footer>
+    </aside>
+  </div>
+}
